@@ -1,0 +1,1466 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14243d">
+<title>Meisterbetrieb: Flächen berechnen, Gewinn machen</title>
+<style>
+:root{
+  --ink:#16213a;--ink2:#3c4660;--muted:#6c7285;--paper:#eee7d8;--card:#fffdf8;--line:#e0d6c1;
+  --bp:#123a63;--bp2:#0f3152;--yellow:#f5b800;--yellowD:#c99700;--green:#23925a;--red:#cf4537;
+  --fh:"Avenir Next Condensed","Arial Narrow","Roboto Condensed","Helvetica Neue",Arial,sans-serif;
+  --fb:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:var(--fb);font-size:16px;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none}
+input{-webkit-user-select:text;user-select:text}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;padding:0}
+button:disabled{cursor:not-allowed}
+.num{font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--fh);font-weight:800;letter-spacing:.01em;margin:0;line-height:1.05}
+#app{min-height:100dvh}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:12px;
+  background:#fff;border:1.5px solid var(--line);font-weight:650;transition:transform .12s ease,background .15s,box-shadow .15s}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn.primary{background:var(--yellow);border-color:var(--yellowD);color:#1b1400;box-shadow:0 2px 0 var(--yellowD)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.big{min-height:56px;font-size:18px;width:100%}
+.btn:disabled{opacity:.45}
+.link{color:var(--ink2);text-decoration:underline;text-underline-offset:3px;padding:10px 6px;font-weight:600}
+.link.danger{color:var(--red)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#f1ebdd;font-size:13px;font-weight:650;color:var(--ink2)}
+.chip.ok{background:#dff3e7;color:var(--green)}
+.chip.py{background:#fff1c2;color:#7a5a00}
+.chip.neg{background:#fbe2df;color:var(--red)}
+
+/* Start */
+.start{min-height:100dvh;display:grid;place-items:center;padding:32px 20px;
+  background:radial-gradient(1200px 600px at 20% -10%,#fff7e0 0,transparent 60%),var(--paper)}
+.start-inner{width:min(760px,100%)}
+.brand{display:flex;align-items:center;gap:18px;margin-bottom:10px}
+.brand h1{font-size:clamp(40px,7vw,68px);text-transform:uppercase;letter-spacing:.02em}
+.brand-sub{font-size:19px;color:var(--ink2);margin:0 0 30px;max-width:34em;line-height:1.4}
+.start-cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+.bigcard{text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:22px;min-height:150px;
+  display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 30px -18px rgba(22,33,58,.45);transition:transform .15s}
+.bigcard:active{transform:scale(.98)}
+.bigcard h2{font-size:30px;text-transform:uppercase}
+.bigcard p{margin:0;color:var(--muted);line-height:1.4}
+.bigcard.main{background:var(--ink);color:#fff;border-color:var(--ink)}
+.bigcard.main p{color:#c5cbe0}
+.bigcard .tagline{margin-top:auto;font-weight:700;color:var(--yellow)}
+.start-links{display:flex;gap:10px;flex-wrap:wrap}
+.form{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:24px;display:grid;gap:16px}
+.form label{display:grid;gap:6px;font-weight:650}
+.form input,.form select{font:inherit;font-size:20px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);width:100%}
+.form input.code{text-transform:uppercase;letter-spacing:.3em;font-family:var(--fh);font-weight:800;font-size:30px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.err{color:var(--red);font-weight:650;margin:0}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+
+/* Kopfleiste */
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:8px 14px;padding-top:max(8px,env(safe-area-inset-top));
+  background:var(--ink);color:#fff;min-height:62px}
+.bar .logo{display:flex;align-items:center;gap:10px;min-width:0}
+.bar .logo b{font-family:var(--fh);font-size:20px;text-transform:uppercase;letter-spacing:.04em}
+.bar .firm{font-size:13px;color:#aab3cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;display:block}
+.stats{display:flex;gap:6px;margin-left:auto;align-items:stretch}
+.stat{display:flex;flex-direction:column;justify-content:center;padding:4px 12px;border-radius:10px;background:rgba(255,255,255,.07);min-width:84px;color:#fff;text-align:left}
+.stat small{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#9aa4bf}
+.stat b{font-family:var(--fh);font-size:21px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat.neg b{color:#ff8f82}
+.stat.timer b{color:var(--yellow)}
+.stat.timer.low b{color:#ff8f82;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.4}}
+.navbtns{display:flex;gap:6px}
+.nb{height:44px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-weight:650;display:inline-flex;align-items:center;gap:8px}
+.nb.on{background:var(--yellow);color:#1b1400}
+.nb svg{width:20px;height:20px}
+.stars{display:inline-flex;gap:1px;vertical-align:middle}
+
+/* Auftragsbörse */
+.page{padding:22px;max-width:1240px;margin:0 auto}
+.page-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.page-head h1{font-size:40px;text-transform:uppercase}
+.page-head p{margin:6px 0 0;color:var(--ink2)}
+.page-head .right{margin-left:auto;display:flex;gap:10px}
+.offers{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.offer{background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 12px 28px -20px rgba(22,33,58,.5);animation:rise .35s ease both}
+.offer:nth-child(2){animation-delay:.05s}.offer:nth-child(3){animation-delay:.1s}.offer:nth-child(4){animation-delay:.15s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.thumb{background:var(--bp);aspect-ratio:16/9;position:relative;
+  background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:18px 18px}
+.thumb svg{width:100%;height:100%;display:block}
+.thumb .tier{position:absolute;left:10px;top:10px;background:rgba(10,30,52,.75);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;letter-spacing:.04em}
+.o-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.o-body h3{font-size:24px}
+.o-body .cust{margin:0;color:var(--muted);font-size:14px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.o-foot{display:flex;align-items:flex-end;gap:14px;margin-top:auto;padding-top:8px}
+.o-foot div{display:flex;flex-direction:column}
+.o-foot small{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.o-foot b{font-family:var(--fh);font-size:24px}
+.o-foot .btn{margin-left:auto}
+.offer.locked{opacity:.75;border-style:dashed}
+.offer.locked .thumb{display:grid;place-items:center;color:#c9d6ea;font-family:var(--fh);font-size:22px;text-transform:uppercase;text-align:center;padding:12px}
+
+/* Auftrag */
+.job{display:grid;grid-template-columns:minmax(0,1fr) 392px;height:calc(100dvh - 62px)}
+.fig{position:relative;background:var(--bp);overflow:hidden;
+  background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:24px 24px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.fig-note{position:absolute;left:14px;bottom:10px;color:#9fb6d3;font-size:13px;pointer-events:none}
+.fig-tip{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(8,26,46,.85);color:#fff;border-radius:999px;padding:8px 16px;font-size:15px;font-weight:600;pointer-events:none;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.panel{background:var(--card);border-left:1.5px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.p-head{padding:14px 18px 10px;border-bottom:1.5px solid var(--line)}
+.p-head small{color:var(--muted);font-weight:600}
+.p-head h2{font-size:26px;margin:2px 0 6px}
+.story{margin:0 0 8px;color:var(--ink2);font-size:14.5px;line-height:1.4}
+.steps{display:flex;gap:4px}
+.steps span{flex:1;height:30px;border-radius:8px;background:#f1ebdd;font-size:12px;font-weight:700;display:grid;place-items:center;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.steps span.on{background:var(--ink);color:#fff}
+.steps span.ok{background:#dff3e7;color:var(--green)}
+.p-body{padding:14px 18px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:12px}
+.p-foot{padding:4px 12px 10px;border-top:1.5px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.intro{margin:0;line-height:1.45;color:var(--ink2)}
+.intro b{color:var(--ink)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btnrow .btn{flex:1}
+.pchips{display:flex;gap:6px;flex-wrap:wrap}
+.pchip{min-width:54px;height:40px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-weight:800;font-family:var(--fh);font-size:18px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.pchip .dot{width:10px;height:10px;border-radius:50%}
+.pchip.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.pchip.ok{background:#e4f5ea;border-color:#a8dcbc;color:var(--green)}
+.pchip.neg{color:var(--red)}
+.pcard{border:1.5px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#fff}
+.pc-head{display:flex;align-items:center;gap:8px}
+.pc-head b{font-family:var(--fh);font-size:22px}
+.kinds{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.kchip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-size:12.5px;font-weight:650;line-height:1.1;text-align:center;min-height:62px}
+.kchip svg{width:30px;height:24px}
+.kchip:active{transform:scale(.96)}
+.formula{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f4efe3;border-radius:10px;padding:8px 12px}
+.formula span{font-weight:700}
+.formula code{font-family:var(--fh);font-size:21px;font-weight:800;white-space:nowrap}
+.hint{background:#fff7da;border:1.5px solid #f1dc94;border-radius:10px;padding:8px 12px;font-size:14.5px;line-height:1.45}
+.hint small{display:block;font-weight:800;color:#8a6a00;text-transform:uppercase;font-size:11px;letter-spacing:.08em}
+.hintbtn{align-self:flex-start;color:#7a5a00;font-weight:700;padding:8px 12px;border-radius:10px;background:#fff1c2;border:1.5px solid #f1dc94}
+.hintbtn.pulse{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(245,184,0,.25)}}
+.display{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;border:2px solid var(--ink);border-radius:12px;padding:6px 14px;background:#fff;min-height:58px}
+.display .dv{font-family:var(--fh);font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
+.display .ph{color:#c8c2b4}
+.display .du{color:var(--muted);font-weight:700}
+.display.shake{animation:shake .4s;border-color:var(--red)}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.key{height:52px;border-radius:11px;background:#f4efe3;font-family:var(--fh);font-size:26px;font-weight:800;transition:transform .08s,background .1s}
+.key:active{transform:scale(.95);background:#e8dfcb}
+.key.ok{grid-column:1/-1;background:var(--yellow);color:#1b1400;font-size:22px;box-shadow:0 2px 0 var(--yellowD)}
+.donebox{display:flex;align-items:center;gap:10px;background:#e4f5ea;border-radius:10px;padding:10px 12px;color:var(--green);font-weight:700}
+.sumlist{display:grid;gap:4px}
+.sumlist div{display:flex;justify-content:space-between;padding:6px 10px;background:#f7f2e6;border-radius:8px;font-variant-numeric:tabular-nums}
+.sumlist div.neg{color:var(--red)}
+.matcard{background:#f4efe3;border-radius:12px;padding:12px;display:grid;gap:4px}
+.matcard b{font-family:var(--fh);font-size:22px}
+.matcard span{color:var(--ink2);font-size:14.5px}
+.note{font-size:13px;color:var(--muted);margin:0}
+
+/* SVG Figur */
+.u-edge{fill:#fff;stroke:#fff;stroke-width:6;stroke-linejoin:round}
+.u-fill{fill:#2f6ca6}
+.h-edge{fill:#fff;stroke:#fff;stroke-width:5;stroke-linejoin:round}
+.h-fill{fill:#0c2b4b}
+.h-fill.sel{stroke:#ffd75e;stroke-width:5}
+.part{fill:var(--c);stroke:#fff;stroke-width:2.5;stroke-linejoin:round;opacity:.92;transition:opacity .2s;cursor:pointer}
+.part.sel{stroke:#ffd75e;stroke-width:5;opacity:1}
+.part.dim{opacity:.55}
+.part.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1) both;animation-delay:var(--d);transform-box:fill-box;transform-origin:center}
+@keyframes pop{0%{transform:scale(.9);opacity:.2}100%{transform:scale(1);opacity:.92}}
+.dimline{stroke:#e9f1fb;stroke-width:1.6;fill:none}
+.extline{stroke:rgba(233,241,251,.55);stroke-width:1.2}
+.hline{stroke:#ffd75e;stroke-width:2.2;stroke-dasharray:7 6;fill:none}
+.raline{stroke:#ffd75e;stroke-width:2;fill:none}
+.raline.w{stroke:#fff}
+.triline{stroke:rgba(255,255,255,.8);stroke-width:1.8;stroke-dasharray:5 5;fill:rgba(255,255,255,.08)}
+.pill rect{fill:#0b2440;stroke:rgba(255,255,255,.55);stroke-width:1.2}
+.pill text{fill:#fff;font:700 18px var(--fb);text-anchor:middle;font-variant-numeric:tabular-nums}
+.pill.y rect{stroke:#ffd75e}.pill.y text{fill:#ffd75e}
+.pill.ok rect{fill:#1d7a4b;stroke:#7ee0a8}
+.badge circle{fill:#fff;stroke:#0b2440;stroke-width:2}
+.badge text{fill:#0b2440;font:800 17px var(--fh);text-anchor:middle}
+.badge.neg circle{fill:#ffe1dc;stroke:var(--red)}
+.badge.neg text{fill:var(--red)}
+.badge.ok circle{fill:#dff3e7;stroke:var(--green)}
+.guide{stroke:rgba(255,255,255,.75);stroke-width:2.5;stroke-dasharray:3 8;stroke-linecap:round}
+.cutline{stroke:#ffd75e;stroke-width:5;stroke-dasharray:12 8;stroke-linecap:round;animation:dash .6s linear}
+@keyframes dash{from{stroke-dashoffset:60}}
+.snap{fill:#0b2440;stroke:#fff;stroke-width:3}
+.snap.on{fill:#ffd75e;stroke:#fff;r:14}
+.snaphit{fill:transparent}
+.rubber{stroke:#ffd75e;stroke-width:3;stroke-dasharray:4 6;pointer-events:none}
+.figwrap.shake{animation:shake .4s}
+
+/* Overlays */
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(14,22,40,.55);display:grid;place-items:center;padding:20px;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{background:var(--card);border-radius:20px;width:min(560px,100%);max-height:90dvh;overflow:auto;padding:22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);animation:rise .3s}
+.sheet h2{font-size:30px;text-transform:uppercase;margin-bottom:12px}
+.receipt{display:grid;gap:2px;font-variant-numeric:tabular-nums}
+.receipt div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.receipt .minus{color:var(--red)}
+.receipt .plus{color:var(--green)}
+.receipt .info{color:var(--muted);font-size:14px}
+.profit{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px}
+.profit b{font-family:var(--fh);font-size:44px}
+.verdict{border-radius:12px;padding:10px 14px;margin:8px 0;font-weight:600;line-height:1.4}
+.verdict.good{background:#e4f5ea;color:#17633e}
+.verdict.warn{background:#fff1c2;color:#6d5000}
+.verdict.bad{background:#fbe2df;color:#8f2a20}
+.rules h3{font-size:20px;margin:14px 0 4px;text-transform:uppercase}
+.rules p,.rules li{line-height:1.45;color:var(--ink2)}
+.rules ul{padding-left:20px;margin:4px 0}
+
+/* Rangliste */
+.lb{display:grid;gap:6px}
+.lb-row{display:grid;grid-template-columns:44px 1fr auto auto;gap:12px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;transition:transform .3s}
+.lb-row .rk{font-family:var(--fh);font-size:24px;font-weight:800;text-align:center}
+.lb-row .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-row .vl{font-family:var(--fh);font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.lb-row .jb{font-size:13px;color:var(--muted);text-align:right}
+.lb-row.me{border-color:var(--yellowD);background:#fff7da}
+.lb-row.r1 .rk{color:#c99700}.lb-row.r2 .rk{color:#8b96a8}.lb-row.r3 .rk{color:#b0703c}
+.lb-row .kick{width:36px;height:36px;border-radius:8px;background:#f6e6e3;color:var(--red);font-weight:800}
+.lb-row .kick.confirm{width:auto;padding:0 10px;background:var(--red);color:#fff}
+.lb-row.t5{grid-template-columns:44px 1fr auto auto auto}
+
+/* Shop */
+.ups{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:20px}
+.up{background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:8px}
+.up h3{font-size:24px}
+.up p{margin:0;color:var(--ink2);line-height:1.4}
+.up-foot{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:8px}
+.up-foot b{font-family:var(--fh);font-size:24px}
+.up.owned{background:#f2faf5;border-color:#a8dcbc}
+.up-ic{width:46px;height:46px;border-radius:12px;background:var(--ink);display:grid;place-items:center}
+.up-ic svg{width:28px;height:28px}
+
+/* Warten, Ende, Lehrkraft */
+.center{min-height:calc(100dvh - 62px);display:grid;place-items:center;padding:24px}
+.center-inner{width:min(720px,100%);text-align:center}
+.bigcode{font-family:var(--fh);font-weight:800;letter-spacing:.12em;font-size:clamp(64px,12vw,140px);line-height:1;color:var(--ink)}
+.joined{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px 0}
+.final{display:inline-flex;flex-direction:column;align-items:center;background:var(--ink);color:#fff;border-radius:20px;padding:20px 34px;margin:16px 0}
+.final small{color:#9aa4bf;text-transform:uppercase;letter-spacing:.08em;font-size:12px}
+.final b{font-family:var(--fh);font-size:58px}
+.teacher{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:20px;padding:20px;min-height:100dvh}
+.tcard{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.tcard h2{font-size:24px;text-transform:uppercase}
+.tlink{word-break:break-all;font-size:14px;color:var(--ink2);background:#f4efe3;border-radius:10px;padding:8px 10px}
+.ttimer{font-family:var(--fh);font-size:72px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.tstatus{text-align:center;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.teacher .lb-row{padding:10px 14px}
+.teacher .lb-row .vl{font-size:28px}
+.teacher .lb-row .nm{font-size:20px}
+
+/* Toast, Float, Konfetti */
+#toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(140%);z-index:80;
+  background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;max-width:min(560px,92vw);line-height:1.4;
+  box-shadow:0 14px 30px -12px rgba(0,0,0,.5);transition:transform .3s cubic-bezier(.2,1.2,.4,1),opacity .2s;pointer-events:none;opacity:0}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+#toast.bad{background:#8f2a20}
+#toast.good{background:#17633e}
+.float{position:fixed;z-index:90;font-family:var(--fh);font-weight:800;font-size:26px;pointer-events:none;animation:floatUp 1.1s ease-out forwards;text-shadow:0 2px 8px rgba(0,0,0,.25)}
+@keyframes floatUp{0%{opacity:0;transform:translateY(6px) scale(.9)}15%{opacity:1;transform:translateY(0) scale(1.05)}100%{opacity:0;transform:translateY(-46px)}}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:95}
+
+@media (max-width:980px),(orientation:portrait){
+  .job{grid-template-columns:1fr;grid-template-rows:minmax(300px,48dvh) auto;height:auto;min-height:calc(100dvh - 62px)}
+  .panel{border-left:0;border-top:1.5px solid var(--line)}
+  .p-body{overflow:visible}
+  .teacher{grid-template-columns:1fr}
+}
+@media (max-width:820px){
+  .stats .stat.wert{display:none}
+  .bar .firm{display:none}
+  .nb .lbl{display:none}
+  .start-cards{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .stat{min-width:0;padding:4px 8px}
+  .stat b{font-size:17px}
+  .bar .logo b{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<canvas id="confetti"></canvas>
+<script>
+'use strict';
+/* =========================================================
+   Meisterbetrieb: Lernspiel zu zusammengesetzten Flächen
+   Dreiecke, Vierecke, Halbkreise, regelmäßige Vielecke, Pythagoras.
+   Eine Datei, keine Abhängigkeiten. Rangliste über Supabase (nur Firmennamen).
+   ========================================================= */
+const SB = { url: 'https://kqipznhjevkcedsfigwd.supabase.co', key: 'sb_publishable_Qlf4NsEJ90NcBnpBwWR36g_WuXZijnm' };
+const START_CASH = 500;
+const TIER_JOBS = { 1: 0, 2: 2, 3: 4, 4: 7 };
+const TIER_MULT = { 1: 1, 2: 1.25, 3: 1.5, 4: 1.8 };
+const TIER_BONUS = { 1: 0, 2: 20, 3: 50, 4: 150 };
+const COSTS = { wrong: 10, kind: 5, miscut: 5, abort: 40, refill: 60, cutHint: 10, hints: [5, 10, 25] };
+const COLORS = ['#f4c542', '#58c4b0', '#f2876a', '#a68ae6', '#86c95f', '#69aef0', '#f29ac0'];
+
+/* ---------- Hilfsfunktionen ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const r1 = x => Math.round(x * 10) / 10, r2 = x => Math.round(x * 100) / 100;
+const nf = (x, d = 2) => (Math.round(x * 10 ** d) / 10 ** d).toLocaleString('de-DE', { maximumFractionDigits: d });
+const nf2 = x => (Math.round(x * 100) / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const m = x => nf(x) + ' m';
+const eur = x => { const v = Math.round(x); return (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('de-DE') + ' €'; };
+const R = { int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick: a => a[Math.floor(Math.random() * a.length)], chance: p => Math.random() < p };
+const uid = () => Math.random().toString(36).slice(2, 10);
+const round5 = x => Math.round(x / 5) * 5;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const tol = a => Math.max(0.015, Math.abs(a) * 0.0015);
+function parseNum(s) { if (!s) return NaN; s = s.replace(',', '.'); if (!/^\d*\.?\d*$/.test(s) || s === '.') return NaN; return parseFloat(s); }
+const mmss = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+/* ---------- Geometrie (Meter, y nach oben) ---------- */
+const P = (x, y) => ({ x, y });
+const sub = (a, b) => P(a.x - b.x, a.y - b.y), add = (a, b) => P(a.x + b.x, a.y + b.y);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), mid = (a, b) => P((a.x + b.x) / 2, (a.y + b.y) / 2);
+const rot = (v, t) => P(v.x * Math.cos(t) - v.y * Math.sin(t), v.x * Math.sin(t) + v.y * Math.cos(t));
+const pk = p => Math.round(p.x * 1000) + ',' + Math.round(p.y * 1000);
+const sk = (a, b) => { const x = pk(a), y = pk(b); return x < y ? x + '|' + y : y + '|' + x; };
+const unk = k => k.split('|').map(s => { const [x, y] = s.split(',').map(Number); return P(x / 1000, y / 1000); });
+const rectPts = (x, y, w, h) => [P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)];
+function centroid(pts) {
+  let A = 0, cx = 0, cy = 0;
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], c = p.x * q.y - q.x * p.y; A += c; cx += (p.x + q.x) * c; cy += (p.y + q.y) * c; }
+  return Math.abs(A) < 1e-9 ? pts[0] : P(cx / (3 * A), cy / (3 * A));
+}
+/* Halbkreis über p1-p2; side=+1 wölbt sich zur linken Seite von p1->p2 */
+function semiPts(p1, p2, side, N = 44) {
+  const c = mid(p1, p2), r = dist(p1, p2) / 2, a0 = Math.atan2(p1.y - c.y, p1.x - c.x), out = [];
+  for (let i = 0; i <= N; i++) { const t = a0 - side * Math.PI * i / N; out.push(P(c.x + r * Math.cos(t), c.y + r * Math.sin(t))); }
+  return out;
+}
+/* Regelmäßiges n-Eck auf der Kante p1-p2, side=+1 links davon */
+function regPoly(p1, p2, n, side) {
+  const pts = [p1, p2]; let d = sub(p2, p1);
+  for (let i = 2; i < n; i++) { d = rot(d, side * 2 * Math.PI / n); pts.push(add(pts[pts.length - 1], d)); }
+  return pts;
+}
+/* Schnitt in Teilstrecken zwischen Schnittpunkten zerlegen */
+function atomize(a, b, snaps) {
+  const L = dist(a, b); if (L < 1e-9) return [];
+  const d = sub(b, a), pts = [{ t: 0, p: a }, { t: 1, p: b }];
+  snaps.forEach(s => { const v = sub(s, a), t = (v.x * d.x + v.y * d.y) / (L * L), cr = Math.abs(v.x * d.y - v.y * d.x) / L; if (t > 1e-6 && t < 1 - 1e-6 && cr < 1e-6) pts.push({ t, p: s }); });
+  pts.sort((x, y) => x.t - y.t);
+  const out = []; for (let i = 0; i < pts.length - 1; i++) out.push(sk(pts[i].p, pts[i + 1].p));
+  return out;
+}
+
+/* ---------- Flächenarten ---------- */
+const KINDS = { rechteck: 'Rechteck', quadrat: 'Quadrat', dreieck: 'Dreieck', parallelogramm: 'Parallelogramm', trapez: 'Trapez', raute: 'Raute', drachen: 'Drachen', halbkreis: 'Halbkreis', vieleck: 'Regelm. Vieleck' };
+const KIND_ORDER = ['rechteck', 'quadrat', 'dreieck', 'parallelogramm', 'trapez', 'raute', 'drachen', 'halbkreis', 'vieleck'];
+const FORM = { rechteck: 'A = a · b', quadrat: 'A = a · a', dreieck: 'A = g · h : 2', parallelogramm: 'A = g · h', trapez: 'A = (a + c) : 2 · h', raute: 'A = e · f : 2', drachen: 'A = e · f : 2', halbkreis: 'A = π · r² : 2', vieleck: 'A = n · a · hₐ : 2' };
+const KIND_ICON = {
+  rechteck: '<rect x="3" y="6" width="26" height="14"/>', quadrat: '<rect x="8" y="3" width="18" height="18"/>',
+  dreieck: '<path d="M3 21 L29 21 L12 3Z"/>', parallelogramm: '<path d="M3 21 L22 21 L29 4 L10 4Z"/>',
+  trapez: '<path d="M2 21 L30 21 L23 4 L9 4Z"/>', raute: '<path d="M16 2 L28 12 L16 22 L4 12Z"/>',
+  drachen: '<path d="M16 2 L25 9 L16 23 L7 9Z"/>', halbkreis: '<path d="M3 19 A13 13 0 0 1 29 19Z"/>',
+  vieleck: '<path d="M10 3 L22 3 L28 12 L22 21 L10 21 L4 12Z"/>'
+};
+const kindIcon = k => `<svg viewBox="0 0 32 24" fill="#f4c542" stroke="#16213a" stroke-width="1.8" stroke-linejoin="round">${KIND_ICON[k]}</svg>`;
+
+/* Schwierigkeit: DEC = Auftrag mit Kommazahlen, wird pro Auftrag in buildJob gesetzt */
+let DEC = false;
+const V = (ints, decs) => R.pick(DEC && decs ? decs : ints);
+const sqrtR = (c, k) => r2(Math.sqrt(c * c - k * k));
+/* Gesuchte Kathete aus Hypotenuse c und Kathete k; bei DEC auch krumme Werte. Liefert [k, x, c] */
+function pyth(nice, ks, adds, cond) {
+  if (DEC) for (let i = 0; i < 60; i++) { const k = R.pick(ks), c = r2(k + R.pick(adds)), x = sqrtR(c, k); if (!cond || cond([k, x, c])) return [k, x, c]; }
+  return pickT(nice, cond);
+}
+
+function mk(kind, pts, area, o) {
+  const p = Object.assign({ kind, pts, area, accept: [kind], corners: null, sign: 1, traps: [], py: null }, o);
+  /* Bei Pythagoras darf mit gerundeter oder ungerundeter Länge weitergerechnet werden */
+  if (p.py) { const x = Math.sqrt(p.py.c * p.py.c - p.py.k * p.py.k); p.tol = tol(area) + Math.abs(area) * 0.006 / Math.max(x, 0.1); }
+  return p;
+}
+const ptol = p => p.tol || tol(p.area);
+function pyH1(py) { return `${py.label || 'Eine Länge'} fehlt. Sie ist eine Kathete in einem rechtwinkligen Dreieck: Hypotenuse ${py.ct || m(py.c)}, andere Kathete ${py.kt || m(py.k)}. Satz des Pythagoras: a² + b² = c².`; }
+function pyH2(py) {
+  const x2 = py.c * py.c - py.k * py.k, x = Math.sqrt(x2), ex = Math.abs(x - r2(x)) < 1e-9;
+  return `${py.name}² = ${nf(py.c)}² − ${nf(py.k)}² = ${nf(py.c * py.c, 4)} − ${nf(py.k * py.k, 4)} = ${nf(x2, 4)}, also ${py.name} ${ex ? '=' : '≈'} ${m(x)}.`;
+}
+function withPy(o, h1, h2) { return o.py ? [h1 + ' ' + pyH1(o.py), pyH2(o.py) + ' ' + h2] : [h1, h2]; }
+
+function pRect(x, y, w, h, o = {}) {
+  const sq = Math.abs(w - h) < 1e-9, der = !!(o.wt || o.ht);
+  const [h1, h2] = withPy(o, (sq ? 'Quadrat: A = a · a.' : 'Rechteck: A = a · b.') + (der ? ' Eine Seite steht nicht direkt am Plan. Du bekommst sie aus den anderen Maßen.' : ' Beide Seiten findest du am Plan.'),
+    `a = ${o.wt || m(w)}, b = ${o.ht || m(h)}. A = ${nf(w)} · ${nf(h)} = ?`);
+  return mk(sq ? 'quadrat' : 'rechteck', rectPts(x, y, w, h), w * h, {
+    accept: sq ? ['quadrat', 'rechteck'] : ['rechteck'], h1, h2, sol: `A = ${nf(w)} · ${nf(h)} = ${nf2(w * h)} m²`,
+    traps: [{ v: 2 * (w + h), msg: 'Das ist der Umfang. Gesucht ist die Fläche.' }], py: o.py || null, sign: o.sign || 1
+  });
+}
+function pTri(pts, g, h, o = {}) {
+  let h1 = 'Dreieck: A = g · h : 2. ', h2;
+  if (o.py) { h1 += pyH1(o.py); h2 = (o.gt ? `g = ${o.gt}. ` : '') + pyH2(o.py) + ` Dann A = ${nf(g)} · ${nf(h)} : 2 = ?`; }
+  else {
+    h1 += o.right ? 'Im rechtwinkligen Dreieck sind die beiden Katheten Grundseite und Höhe.' : 'Die Höhe steht senkrecht auf der Grundseite.';
+    if (o.gt || o.ht) h1 += ' Eine Länge musst du erst aus anderen Maßen ausrechnen.';
+    h2 = `g = ${o.gt || m(g)}, h = ${o.ht || m(h)}. A = ${nf(g)} · ${nf(h)} : 2 = ?`;
+  }
+  const traps = [{ v: g * h, msg: 'Fast! Beim Dreieck musst du g · h noch durch 2 teilen.' }];
+  if (o.py) traps.push(o.py.name === 'h' ? { v: g * o.py.c / 2, msg: 'Die schräge Seite ist nicht die Höhe. Die Höhe rechnest du mit dem Satz des Pythagoras aus.' } : { v: o.py.c * h / 2, msg: 'Die schräge Seite ist nicht die Grundseite. Rechne die fehlende Kathete mit dem Satz des Pythagoras aus.' });
+  return mk('dreieck', pts, g * h / 2, { h1, h2, sol: `A = ${nf(g)} · ${nf(h)} : 2 = ${nf2(g * h / 2)} m²`, traps, py: o.py || null, sign: o.sign || 1 });
+}
+function pTrap(pts, a, c, h, o = {}) {
+  const [h1, h2] = withPy(o, 'Trapez: A = (a + c) : 2 · h. a und c sind die beiden parallelen Seiten, h ist ihr Abstand.' + (o.note || ''),
+    `a = ${o.at || m(a)}, c = ${o.ct || m(c)}, h = ${o.ht || m(h)}. A = (${nf(a)} + ${nf(c)}) : 2 · ${nf(h)} = ?`);
+  const traps = [{ v: (a + c) * h, msg: 'Beim Trapez musst du (a + c) noch durch 2 teilen.' }, { v: a * h, msg: 'Du hast nur eine der parallelen Seiten benutzt. Nimm (a + c) : 2.' }, { v: c * h, msg: 'Du hast nur eine der parallelen Seiten benutzt. Nimm (a + c) : 2.' }];
+  if (o.py && o.py.name === 'h') traps.push({ v: (a + c) / 2 * o.py.c, msg: 'Die schräge Seite ist nicht die Höhe. Die Höhe rechnest du mit dem Satz des Pythagoras aus.' });
+  return mk('trapez', pts, (a + c) / 2 * h, { h1, h2, sol: `A = (${nf(a)} + ${nf(c)}) : 2 · ${nf(h)} = ${nf2((a + c) / 2 * h)} m²`, traps, py: o.py || null, sign: o.sign || 1 });
+}
+function pPara(pts, g, h, o = {}) {
+  const [h1, h2] = withPy(o, 'Parallelogramm: A = g · h. Nimm die Höhe, die senkrecht auf g steht, nicht die schräge Seite.', `g = ${o.gt || m(g)}, h = ${o.ht || m(h)}. A = ${nf(g)} · ${nf(h)} = ?`);
+  return mk('parallelogramm', pts, g * h, { h1, h2, sol: `A = ${nf(g)} · ${nf(h)} = ${nf2(g * h)} m²`, traps: [{ v: g * h / 2, msg: 'Beim Parallelogramm wird nicht durch 2 geteilt.' }], py: o.py || null, sign: o.sign || 1 });
+}
+function pSemi(p1, p2, side, o = {}) {
+  const d = dist(p1, p2), r = d / 2, A = 3.14 * r * r / 2;
+  return mk('halbkreis', semiPts(p1, p2, side), A, {
+    corners: [p1, p2],
+    h1: 'Halbkreis: A = π · r² : 2. Rechne mit π ≈ 3,14. Am Plan erkennst du den Durchmesser d, der Radius ist halb so lang.' + (o.note || ''),
+    h2: `d = ${o.dt || m(d)}, r = ${nf(d)} : 2 = ${nf(r, 3)} m. A = 3,14 · ${nf(r, 3)}² : 2 = ?`,
+    sol: `A = 3,14 · ${nf(r, 3)}² : 2 ≈ ${nf2(A)} m²`,
+    traps: [{ v: 3.14 * r * r, msg: 'Das ist ein ganzer Kreis. Du brauchst nur die Hälfte.' }, { v: 3.14 * d * d / 2, msg: 'Du hast mit dem Durchmesser gerechnet. Nimm den Radius r = d : 2.' }, { v: 3.14 * d / 2, msg: 'Der Radius muss quadriert werden: r² = r · r.' }, { v: 3.14 * r * 2 / 2, msg: 'Der Radius muss quadriert werden: r² = r · r, nicht r · 2.' }],
+    sign: o.sign || 1
+  });
+}
+function pKite(pts, e, f, o = {}) {
+  return mk('drachen', pts, e * f / 2, {
+    h1: 'Drachen: A = e · f : 2. e und f sind die beiden Diagonalen, sie stehen senkrecht aufeinander.' + (o.et || o.ft ? ' Die Diagonalen setzen sich aus zwei Stücken zusammen.' : ''),
+    h2: `e = ${o.et || m(e)}, f = ${o.ft || m(f)}. A = ${nf(e)} · ${nf(f)} : 2 = ?`,
+    sol: `A = ${nf(e)} · ${nf(f)} : 2 = ${nf2(e * f / 2)} m²`, traps: [{ v: e * f, msg: 'Beim Drachen musst du e · f noch durch 2 teilen.' }], sign: o.sign || 1
+  });
+}
+function pReg(pts, n, a, ha, o = {}) {
+  const t = a * ha / 2;
+  const [h1, h2] = withPy(o, `Regelmäßiges ${n}-Eck: Es besteht aus ${n} gleichen Bestimmungsdreiecken (eins ist gestrichelt). A = n · a · hₐ : 2.` + (o.note || ''),
+    `Ein Bestimmungsdreieck: ${nf(a)} · ${nf(ha)} : 2 = ${nf(t, 4)} m². Das ${n}-Eck hat ${n} davon: ${n} · ${nf(t, 4)} = ?`);
+  const traps = [{ v: t, msg: 'Das ist erst ein Bestimmungsdreieck. Wie viele davon hat das Vieleck?' }, { v: n * a * ha, msg: 'Fast! Beim Bestimmungsdreieck musst du durch 2 teilen.' }];
+  if (o.py) traps.push({ v: n * a * o.py.c / 2, msg: 'Die Strecke von der Mitte zur Ecke ist nicht die Höhe hₐ. hₐ steht senkrecht auf der Seite a. Rechne sie mit dem Satz des Pythagoras aus.' });
+  return mk('vieleck', pts, n * t, { h1, h2, sol: `A = ${n} · ${nf(a)} · ${nf(ha)} : 2 = ${nf2(n * t)} m²`, traps, py: o.py || null, sign: o.sign || 1 });
+}
+
+/* Maßangaben */
+const Dm = (a, b, text, o = {}) => Object.assign({ t: 'dim', a, b, text: text ?? m(dist(a, b)) }, o);
+const Hd = (a, b, text) => ({ t: 'h', a, b, text: text ?? m(dist(a, b)) });
+const Hq = (a, b, name) => Hd(a, b, name + ' = ?');
+const Lb = (a, b, text) => ({ t: 'lbl', a, b, text });
+const Ra = (a, b, c) => ({ t: 'ra', a, b, c });
+const Tx = (a, text) => ({ t: 'txt', a, text });
+const Tr = pts => ({ t: 'tri', pts });
+const Dt = a => ({ t: 'dot', a });
+
+/* ---------- Material ---------- */
+const MAT = {
+  laminat: { name: 'Laminat', unit: 'Paket', units: 'Pakete', cover: 2.13, extra: 10, price: 24, extraName: 'Verschnitt' },
+  parkett: { name: 'Parkett', unit: 'Paket', units: 'Pakete', cover: 1.86, extra: 10, price: 52, extraName: 'Verschnitt' },
+  farbe: { name: 'Fassadenfarbe', unit: 'Eimer', units: 'Eimer', cover: 12, extra: 15, price: 39, extraName: 'Reserve' },
+  lack: { name: 'Wetterschutzlack', unit: 'Dose', units: 'Dosen', cover: 4, extra: 10, price: 22, extraName: 'Reserve' },
+  wpc: { name: 'Terrassendielen', unit: 'Paket', units: 'Pakete', cover: 2.5, extra: 10, price: 65, extraName: 'Verschnitt' },
+  rasen: { name: 'Rollrasen', unit: 'Rolle', units: 'Rollen', cover: 2, extra: 5, price: 9, extraName: 'Verschnitt' },
+  pflaster: { name: 'Pflastersteine', unit: 'Palette', units: 'Paletten', cover: 9, extra: 5, price: 110, extraName: 'Verschnitt' },
+  segel: { name: 'Segeltuch', unit: 'Stoffbahn', units: 'Stoffbahnen', cover: 6, extra: 5, price: 45, extraName: 'Verschnitt' },
+  matten: { name: 'Fallschutzmatten', unit: 'Paket', units: 'Pakete', cover: 4, extra: 5, price: 85, extraName: 'Verschnitt' },
+  dielen: { name: 'Holzdielen', unit: 'Paket', units: 'Pakete', cover: 3, extra: 10, price: 70, extraName: 'Verschnitt' },
+  bahnen: { name: 'Dachbahnen', unit: 'Rolle', units: 'Rollen', cover: 5, extra: 10, price: 48, extraName: 'Überlappung' }
+};
+const packs = (A, M) => Math.max(1, Math.ceil(A * (1 + M.extra / 100) / M.cover - 1e-9));
+
+const NAMES = ['Familie Brandl', 'Frau Yilmaz', 'Herr Kowalski', 'Familie Huber', 'Frau Petrović', 'Herr Lindqvist', 'Familie Okafor', 'Frau Schreiner', 'Herr Moser', 'Familie Demir', 'Café Kranich', 'Kita Wurzelzwerge', 'TSV Grünwiese', 'Bäckerei Mehlstaub', 'Familie Nguyen', 'Frau Albrecht', 'Herr Rossi', 'Gärtnerei Blattwerk', 'Familie Sommer', 'Herr Bauer'];
+const FIRMS = ['Flinke Kelle GmbH', 'Goldener Winkel Bau', 'Pythagoras & Partner', 'Spitzer Zirkel AG', 'Rechter Winkel GmbH', 'Kathete & Söhne', 'Hypotenuse Express', 'Halbkreis Handwerk', 'Sechseck Bau', 'Trapez & Töchter', 'Lot und Latte', 'Fliesenblitz', 'Pinselprofis', 'Dielendrache', 'Meterstab Meister', 'Bauhelden Nord'];
+
+/* ---------- Auftragsvorlagen ---------- */
+const pickT = (list, cond) => { const l = list.filter(cond || (() => true)); return R.pick(l.length ? l : list); };
+const SIN8 = Math.sin(Math.PI / 8), TAN8 = Math.tan(Math.PI / 8);
+const TPL = [
+  { id: 'lzimmer', tier: 1, mat: 'laminat', make(c) {
+    const W = V([6, 7, 8, 9], [6.5, 7.2, 7.75, 8.4]), H = V([4, 5, 6], [4.5, 5.25, 5.6]), w = V([2, 2.5, 3], [1.8, 2.4, 2.75]), h = V([1.5, 2, 2.5], [1.2, 1.65, 2.25]), a = r2(W - w), b = r2(H - h);
+    return { title: 'Laminat fürs Kinderzimmer', story: `${c} renoviert das Kinderzimmer. In einer Ecke steht ein Einbauschrank, dort kommt kein Boden hin.`,
+      decomps: [
+        { cuts: [[P(a, b), P(a, 0)]], parts: [pRect(0, 0, a, H), pRect(a, 0, w, b, { wt: `${m(W)} − ${m(a)} = ${m(w)}` })] },
+        { cuts: [[P(a, b), P(0, b)]], parts: [pRect(0, 0, W, b), pRect(0, b, a, h, { ht: `${m(H)} − ${m(b)} = ${m(h)}` })] }],
+      holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Dm(P(0, H), P(a, H)), Dm(P(W, 0), P(W, b))] };
+  } },
+  { id: 'terrasse', tier: 1, mat: 'wpc', make(c) {
+    const W = V([3, 4, 5, 6], [3.5, 4.2, 4.75, 5.5]), H = V([3, 4, 5], [2.6, 3.4, 4.25]), t = V([1.5, 2, 2.5, 3], [1.25, 1.8, 2.4]);
+    return { title: 'Holzterrasse mit Spitze', story: `${c} bekommt eine neue Holzterrasse. An einer Seite läuft sie spitz zu.`,
+      decomps: [{ cuts: [[P(W, 0), P(W, H)]], parts: [pRect(0, 0, W, H), pTri([P(W, 0), P(W + t, 0), P(W, H)], t, H, { right: true, ht: `${m(H)} (so hoch wie das Rechteck)` })] }],
+      holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(W, 0), P(W + t, 0)), Dm(P(0, 0), P(0, H)), Ra(P(W, 0), P(W + t, 0), P(W, H))] };
+  } },
+  { id: 'giebel', tier: 1, mat: 'farbe', make(c) {
+    const W = V([6, 7, 8, 9, 10], [6.4, 7.5, 8.6, 9.2]), H = V([3, 3.5, 4, 5], [2.8, 3.25, 4.2]), hg = V([2, 2.5, 3, 3.5], [1.8, 2.25, 2.65]);
+    return { title: 'Giebelwand streichen', story: `${c} lässt die Giebelwand der Garage neu streichen.`,
+      decomps: [{ cuts: [[P(0, H), P(W, H)]], parts: [pRect(0, 0, W, H), pTri([P(0, H), P(W, H), P(W / 2, H + hg)], W, hg, {})] }],
+      holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Hd(P(W / 2, H), P(W / 2, H + hg))] };
+  } },
+  { id: 'segel', tier: 1, mat: 'segel', make(c) {
+    if (R.chance(0.5)) {
+      const f2 = V([2, 2.5, 3], [1.75, 2.2, 2.6]), d = r2(2 * f2), h1 = V([1.5, 2, 2.5, 3], [1.6, 2.4, 2.85]); let h2 = V([1, 1.5, 2], [1.15, 1.8, 2.05]); if (h2 === h1) h2 = r2(h2 + 0.5);
+      const e = r2(h1 + h2), L = P(0, 0), Rr = P(d, 0), T = P(f2, h1), B = P(f2, -h2), M = P(f2, 0);
+      const ft = `${m(f2)} + ${m(f2)} = ${m(d)}`, et = `${m(h1)} + ${m(h2)} = ${m(e)}`;
+      return { title: 'Sonnensegel in Drachenform', story: `${c} möchte ein Sonnensegel in Drachenform für die Terrasse. Du kannst es direkt berechnen oder zerschneiden.`,
+        decomps: [
+          { cuts: [], parts: [pKite([L, B, Rr, T], e, d, { et, ft })] },
+          { cuts: [[L, Rr]], parts: [pTri([L, Rr, T], d, h1, { gt: ft }), pTri([L, B, Rr], d, h2, { gt: ft })] },
+          { cuts: [[T, B]], parts: [pTri([L, B, T], e, f2, { gt: et, ht: `${m(f2)} (Abstand zur Spitze)` }), pTri([B, Rr, T], e, f2, { gt: et, ht: `${m(f2)} (Abstand zur Spitze)` })] }],
+        holes: [], dims: [Dm(L, M, m(f2), { off: 0 }), Dm(M, Rr, m(f2), { off: 0 }), Hd(M, T), Hd(M, B)] };
+    }
+    const d = V([4, 5, 6], [4.4, 5.2, 5.8]), x1 = V([1, 1.5], [1.2, 1.35]), x2 = r2(d - V([1, 1.5], [1.3, 1.45])), h1 = V([1.5, 2, 2.5], [1.4, 1.9, 2.35]), h2 = V([1, 1.5, 2], [1.15, 1.6]);
+    const L = P(0, 0), Rr = P(d, 0), T = P(x1, h1), B = P(x2, -h2);
+    return { title: 'Sonnensegel aus zwei Dreiecken', story: `${c} bestellt ein Sonnensegel, das aus zwei dreieckigen Stoffbahnen zusammengenäht wird.`,
+      decomps: [{ cuts: [[L, Rr]], parts: [pTri([L, Rr, T], d, h1), pTri([L, B, Rr], d, h2)] }],
+      holes: [], dims: [Dm(L, Rr, m(d), { off: 0 }), Hd(P(x1, 0), T), Hd(P(x2, 0), B)] };
+  } },
+  { id: 'terrasse2', tier: 2, mat: 'wpc', make(c) {
+    const [H, t, cc] = pyth([[4, 3, 5], [3, 4, 5], [3.2, 2.4, 4], [2.4, 1.8, 3], [1.5, 2, 2.5], [2, 1.5, 2.5]], [2.4, 3, 3.5], [0.5, 0.8, 1.1]), W = V([3, 4, 5, 6], [3.5, 4.4, 5.2]);
+    return { title: 'Terrasse mit schräger Kante', story: `${c} plant eine Terrasse mit schräger Kante. Gemessen wurde nur die schräge Kante, nicht die Breite der Spitze.`,
+      decomps: [{ cuts: [[P(W, 0), P(W, H)]], parts: [pRect(0, 0, W, H), pTri([P(W, 0), P(W + t, 0), P(W, H)], t, H, { right: true, py: { c: cc, k: H, kt: `${m(H)} (so hoch wie das Rechteck)`, name: 'g', label: 'Die Grundseite g der Spitze' } })] }],
+      holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Lb(P(W + t, 0), P(W, H), m(cc)), Ra(P(W, 0), P(W + t, 0), P(W, H))] };
+  } },
+  { id: 'giebel2', tier: 2, mat: 'farbe', make(c) {
+    const [k, hg, cc] = pyth([[3, 4, 5], [4, 3, 5], [2, 1.5, 2.5], [6, 2.5, 6.5]], [2.5, 3, 3.5, 4], [0.6, 0.9, 1.2, 1.5]), W = r2(2 * k);
+    const H = W <= 5 ? V([2.5, 3], [2.75, 3.2]) : V([3, 3.5, 4, 4.5], [3.2, 3.6, 4.25]);
+    const ww = W <= 5 ? 1 : V([1, 1.2, 1.5], [1.25, 1.4]), wh = V([1, 1.2], [1.1, 1.3]);
+    const wx = r1(Math.max(0.5, W / 4 - ww / 2)), wy = r1(Math.max(0.5, (H - wh) / 2));
+    return { title: 'Giebel mit Fenster', story: `${c} lässt die Giebelseite streichen, das Fenster bleibt frei. Wie hoch der Giebel ist, weiß keiner. Bekannt ist nur die Länge der Dachkante.`,
+      decomps: [{ cuts: [[P(0, H), P(W, H)]], parts: [pRect(0, 0, W, H), pTri([P(0, H), P(W, H), P(k, H + hg)], W, hg, { py: { c: cc, k, kt: `${m(W)} : 2 = ${m(k)} (halbe Grundseite)`, name: 'h', label: 'Die Höhe h des Giebels' } })] }],
+      holes: [pRect(wx, wy, ww, wh, { sign: -1 })],
+      dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Lb(P(0, H), P(k, H + hg), m(cc)), Hq(P(k, H), P(k, H + hg), 'h'), Tx(P(wx + ww / 2, wy + wh / 2), `${nf(ww)} m × ${nf(wh)} m`)] };
+  } },
+  { id: 'tor', tier: 2, mat: 'lack', make(c) {
+    const W = V([2, 2.4, 3, 3.6, 4], [2.5, 3.2, 3.8]), H = V([2, 2.2, 2.5, 3], [2.15, 2.6, 2.8]);
+    return { title: 'Rundbogentor lackieren', story: `Das Scheunentor von ${c} hat oben einen Rundbogen. Die Vorderseite bekommt neuen Lack.`,
+      decomps: [{ cuts: [[P(0, H), P(W, H)]], parts: [pRect(0, 0, W, H), pSemi(P(0, H), P(W, H), 1, { dt: `${m(W)} (so breit wie das Tor)` })] }],
+      holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H))] };
+  } },
+  { id: 'rasen', tier: 2, mat: 'rasen', make(c) {
+    const L = V([5, 6, 7, 8, 9], [5.5, 6.4, 7.25, 8.6]), D = V([3, 4, 5, 6], [3.5, 4.2, 5.4]);
+    const note = ' Tipp: Zwei gleiche Halbkreise ergeben zusammen einen ganzen Kreis.';
+    return { title: 'Rasen mit runden Enden', story: `${c} wünscht sich eine Rasenfläche mit zwei runden Enden.`,
+      decomps: [{ cuts: [[P(0, 0), P(0, D)], [P(L, 0), P(L, D)]], parts: [pRect(0, 0, L, D), pSemi(P(0, 0), P(0, D), 1, { note }), pSemi(P(L, D), P(L, 0), 1, { note })] }],
+      holes: [], dims: [Dm(P(0, 0), P(L, 0)), Dm(P(0, 0), P(0, D), m(D), { sh: P(0.45, 0) })] };
+  } },
+  { id: 'hof', tier: 2, mat: 'pflaster', make(c) { return hof(c, false); } },
+  { id: 'zufahrt', tier: 2, mat: 'pflaster', make(c) {
+    const g = V([4, 5, 6], [4.5, 5.2, 5.75]), s = V([1, 1.5, 2]), hp = V([3, 4, 5], [3.2, 3.6, 4.25]), Rh = V([3, 4], [3.4, 3.8]), q = V([1.5, 2, 2.5], [1.6, 2.2]);
+    const A = P(s, hp), B = P(r2(s + g), hp), C = P(r2(s + g), r2(hp + Rh)), D = P(s, r2(hp + Rh)), E = P(r2(s - q), r2(hp + Rh));
+    return { title: 'Zufahrt mit Parkfläche', story: `${c} braucht eine gepflasterte Zufahrt. Sie verläuft schräg und endet an einer Parkfläche mit einer Ecke für Fahrräder.`,
+      decomps: [{ cuts: [[A, B], [A, D]], parts: [pPara([P(0, 0), P(g, 0), B, A], g, hp), pRect(s, hp, g, Rh, { wt: `${m(g)} (so breit wie oben angegeben)` }), pTri([A, D, E], q, Rh, { right: true, ht: `${m(Rh)} (so hoch wie die Parkfläche)` })] }],
+      holes: [], dims: [Dm(P(0, 0), P(g, 0)), Hd(P(s, 0), A), Dm(B, C), Dm(E, D), Dm(D, C), Ra(D, E, A)] };
+  } },
+  { id: 'hof2', tier: 3, mat: 'pflaster', make(c) { return hof(c, true); } },
+  { id: 'erker', tier: 3, mat: 'parkett', make(c) {
+    const W = V([6, 7, 8], [6.5, 7.4]), H = V([4, 5], [4.25, 4.6]);
+    if (R.chance(0.6)) {
+      const a = V([1.5, 2], [1.6, 1.8, 2.2]), a2 = r2(a / 2), usePy = DEC || R.chance(0.5), ha = usePy ? sqrtR(a, a2) : r2(a * Math.sqrt(3) / 2);
+      const x0 = pickT([1.5, 2, 2.5], x => x + 2 * a <= W - 1), rest = r2(W - x0 - 2 * a);
+      const A = P(x0, H), B = P(r2(x0 + 2 * a), H), C = P(r2(x0 + 1.5 * a), r2(H + ha)), D = P(r2(x0 + 0.5 * a), r2(H + ha));
+      const py = usePy ? { c: a, k: a2, kt: `(${m(2 * a)} − ${m(a)}) : 2 = ${m(a2)} (Überstand)`, name: 'h', label: 'Die Höhe h des Erkers' } : null;
+      return { title: 'Wohnzimmer mit Erker', story: `${c} will Parkett im Wohnzimmer. Der Erker ist ein halbes regelmäßiges Sechseck.` + (usePy ? ' Wie tief der Erker ist, hat keiner gemessen.' : ''),
+        decomps: [{ cuts: [[A, B]], parts: [pRect(0, 0, W, H), pTrap([A, B, C, D], r2(2 * a), a, ha, { at: `${m(W)} − ${m(x0)} − ${m(rest)} = ${m(2 * a)}`, note: ' Ein halbes regelmäßiges Sechseck ist ein Trapez.', py })] }],
+        holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Dm(P(0, H), A), Dm(B, P(W, H)), Dm(D, C), usePy ? Lb(B, C, m(a)) : Dt(A), usePy ? Hq(P(x0 + a, H), P(x0 + a, H + ha), 'h') : Hd(P(x0 + a, H), P(x0 + a, H + ha), m(ha))] };
+    }
+    const dd = V([2, 2.5, 3], [2.2, 2.8]), x0 = pickT([1.5, 2, 2.5], x => x + dd <= W - 1), rest = r2(W - x0 - dd);
+    return { title: 'Wohnzimmer mit Rund-Erker', story: `${c} will Parkett im Wohnzimmer. Der Erker ist halbrund.`,
+      decomps: [{ cuts: [[P(x0, H), P(r2(x0 + dd), H)]], parts: [pRect(0, 0, W, H), pSemi(P(x0, H), P(r2(x0 + dd), H), 1, { dt: `${m(W)} − ${m(x0)} − ${m(rest)} = ${m(dd)}` })] }],
+      holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Dm(P(0, H), P(x0, H)), Dm(P(r2(x0 + dd), H), P(W, H))] };
+  } },
+  { id: 'pavillon', tier: 3, mat: 'dielen', make(c) {
+    const a = V([2, 2.5, 3], [2.2, 2.4, 2.8]), a2 = r2(a / 2), usePy = DEC || R.chance(0.4), ha = usePy ? sqrtR(a, a2) : r2(a * Math.sqrt(3) / 2);
+    const Ls = V([2, 3, 4], [2.5, 3.25]), hex = regPoly(P(0, 0), P(a, 0), 6, 1), Cc = P(a / 2, a * Math.sqrt(3) / 2);
+    const py = usePy ? { c: a, ct: `${m(a)} (Mitte bis Ecke)`, k: a2, kt: `${m(a)} : 2 = ${m(a2)}`, name: 'hₐ', label: 'Die Höhe hₐ des Bestimmungsdreiecks' } : null;
+    return { title: 'Sechseck-Pavillon mit Steg', story: `${c} baut einen Gartenpavillon mit Holzboden. Der Boden ist ein regelmäßiges Sechseck, dazu kommt ein Steg.`,
+      decomps: [{ cuts: [[P(0, 0), P(a, 0)]], parts: [pReg(hex, 6, a, ha, { py, note: usePy ? ' Beim Sechseck sind die Bestimmungsdreiecke gleichseitig: Auch die Strecke von der Mitte zur Ecke ist a lang.' : '' }), pRect(0, -Ls, a, Ls, { wt: `${m(a)} (so breit wie eine Sechseckseite)` })] }],
+      holes: [], dims: [Dm(P(a, -Ls), P(a, 0)), Lb(hex[2], hex[3], m(a)), Tr([Cc, hex[3], hex[4]]), usePy ? Hq(mid(hex[3], hex[4]), Cc, 'hₐ') : Hd(mid(hex[3], hex[4]), Cc, m(ha)), Dt(Cc)] };
+  } },
+  { id: 'brunnen', tier: 3, mat: 'pflaster', make(c) {
+    const [k, t, cc] = pyth([[2, 1.5, 2.5], [3, 4, 5], [4, 3, 5], [2.4, 1.8, 3], [1.8, 2.4, 3]], [2, 2.5, 3], [0.5, 0.8, 1.1]), H = r2(2 * k), W = V([6, 7, 8, 9], [6.5, 7.4, 8.2]);
+    const oa = pickT([1.2, 1, 0.8], x => 2.414 * x <= Math.min(W, H) - 1.2), ap = oa / (2 * TAN8), r = r2(oa / (2 * SIN8)), usePy = DEC || R.chance(0.5), ha = usePy ? sqrtR(r, r2(oa / 2)) : r2(ap);
+    const cx = W / 2, cy = k, oct = regPoly(P(cx - oa / 2, cy - ap), P(cx + oa / 2, cy - ap), 8, 1), Cc = P(cx, cy);
+    const py = usePy ? { c: r, ct: `${m(r)} (Mitte bis Ecke)`, k: r2(oa / 2), kt: `${m(oa)} : 2 = ${m(oa / 2)}`, name: 'hₐ', label: 'Die Höhe hₐ des Bestimmungsdreiecks' } : null;
+    return { title: 'Platz mit Achteck-Brunnen', story: `${c} lässt einen Platz pflastern. In der Mitte steht ein achteckiger Brunnen, darunter kommt kein Pflaster.`,
+      decomps: [{ cuts: [[P(W, 0), P(W, H)]], parts: [pRect(0, 0, W, H), pTri([P(W, 0), P(W + t, k), P(W, H)], H, t, { py: { c: cc, k, kt: `${m(H)} : 2 = ${m(k)}`, name: 'h', label: 'Die Höhe h der Spitze' } })] }],
+      holes: [pReg(oct, 8, oa, ha, { sign: -1, py })],
+      dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Lb(P(W, H), P(W + t, k), m(cc)), Tr([Cc, oct[0], oct[1]]), usePy ? Hq(mid(oct[0], oct[1]), Cc, 'hₐ') : Hd(mid(oct[0], oct[1]), Cc, m(ha)), Lb(oct[0], oct[1], m(oa)), usePy ? Tr([Cc, oct[3]]) : Dt(Cc), usePy ? Tx(mid(Cc, oct[3]), 'r = ' + m(r)) : Dt(Cc), Dt(Cc)] };
+  } },
+  { id: 'spielplatz', tier: 3, mat: 'matten', make(c) {
+    const W = V([6, 7, 8], [6.5, 7.5]), H = V([3, 4], [3.2, 3.6]);
+    const [tw, th, cc] = pyth([[3, 4, 5], [4, 3, 5], [2.4, 3.2, 4], [3.2, 2.4, 4], [2, 1.5, 2.5], [1.5, 2, 2.5]], [2, 2.5, 3], [0.5, 0.8, 1.2], x => x[0] <= W - 2.5);
+    const s = V([1, 1.5], [1.2, 1.25]), sx = r1(W * 0.45), sy = r2((H - s) / 2);
+    const gt = `${m(W)} − ${m(W - tw)} = ${m(tw)}`;
+    return { title: 'Fallschutz für den Spielplatz', story: `${c} braucht Fallschutzmatten für den Spielplatz. Rund um den Baum bleibt ein Quadrat frei.`,
+      decomps: [{ cuts: [[P(0, H), P(tw, H)], [P(W, 0), P(W, H)]], parts: [pRect(0, 0, W, H), pTri([P(0, H), P(tw, H), P(0, r2(H + th))], tw, th, { right: true, gt, py: { c: cc, k: tw, kt: gt, name: 'h', label: 'Die Höhe h' } }), pSemi(P(W, 0), P(W, H), -1, { dt: `${m(H)} (so breit wie der Spielplatz)` })] }],
+      holes: [pRect(sx, sy, s, s, { sign: -1 })],
+      dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Dm(P(tw, H), P(W, H)), Lb(P(tw, H), P(0, H + th), m(cc)), Ra(P(0, H), P(tw, H), P(0, H + th)), Tx(P(sx + s / 2, sy + s / 2), `${nf(s)} m × ${nf(s)} m`)] };
+  } },
+  { id: 'hauswand', tier: 3, mat: 'farbe', make(c) {
+    const [k, hg, cc] = pyth([[3, 4, 5], [4, 3, 5], [6, 2.5, 6.5]], [3, 3.5, 4], [0.6, 1, 1.4]), W = r2(2 * k), H = V([3, 3.5, 4], [3.2, 3.75]);
+    const dw = V([1, 1.2], [1.1]), dh = V([2, 2.1], [2.05]), dx = r1(W * 0.62), ww = V([1, 1.2], [1.1, 1.3]), wh = V([1, 1.2], [1.1, 1.3]), wx = 0.8, wy = 1;
+    return { title: 'Großauftrag: ganze Hauswand', story: `Großauftrag! ${c} lässt die ganze Giebelwand streichen. Tür mit Rundbogen und Fenster werden ausgespart.`,
+      decomps: [{ cuts: [[P(0, H), P(W, H)]], parts: [pRect(0, 0, W, H), pTri([P(0, H), P(W, H), P(k, H + hg)], W, hg, { py: { c: cc, k, kt: `${m(W)} : 2 = ${m(k)} (halbe Grundseite)`, name: 'h', label: 'Die Höhe h des Giebels' } })] }],
+      holes: [pRect(dx, 0, dw, dh, { sign: -1 }), pSemi(P(dx, dh), P(r2(dx + dw), dh), 1, { sign: -1, dt: `${m(dw)} (so breit wie die Tür)` }), pRect(wx, wy, ww, wh, { sign: -1 })],
+      dims: [Dm(P(0, 0), P(W, 0), m(W), { off: 74 }), Dm(P(0, 0), P(0, H)), Lb(P(0, H), P(k, H + hg), m(cc)), Dm(P(dx, 0), P(dx + dw, 0), m(dw), { off: 26 }), Dm(P(dx + dw, 0), P(dx + dw, dh), m(dh), { off: 20 }), Tx(P(wx + ww / 2, wy + wh / 2), `${nf(ww)} m × ${nf(wh)} m`)] };
+  } },
+  /* ---- Stufe 4: Meisteraufträge ---- */
+  { id: 'dach', tier: 4, mat: 'bahnen', make(c) {
+    const a = V([8, 9, 10], [8.4, 9.6]);
+    const [o, h, s] = pyth([[3, 4, 5], [2.4, 3.2, 4], [1.8, 2.4, 3], [2.4, 4.5, 5.1]], [1.8, 2.2, 2.6], [2.2, 2.6, 3.1]);
+    const cc = r2(a - 2 * o), fw = V([0.8, 1], [0.9, 0.95]), fh = V([1.2, 1.4], [1.1, 1.3]), fx = r2(a / 2 - fw / 2), fy = r2(Math.max(0.4, h / 2 - fh / 2));
+    const A = P(0, 0), B = P(a, 0), C = P(r2(a - o), h), D = P(o, h), E = P(o, 0), F = P(r2(a - o), 0);
+    const py = { c: s, k: o, name: 'h', label: 'Die Höhe h der Dachfläche' };
+    const ct = `${m(a)} − 2 · ${m(o)} = ${m(cc)}`;
+    return { title: 'Dachfläche neu eindecken', story: `Meisterauftrag! ${c} lässt eine Dachfläche neu eindecken. Das Dachfenster wird ausgespart. Gemessen wurden nur die Traufe unten, der Überstand und die schräge Dachkante.`,
+      decomps: [
+        { cuts: [], parts: [pTrap([A, B, C, D], a, cc, h, { ct, py })] },
+        { cuts: [[D, E], [C, F]], parts: [pTri([A, E, D], o, h, { right: true, py }), pRect(o, 0, cc, h, { wt: ct, ht: 'h (mit Pythagoras)', py }), pTri([F, B, C], o, h, { right: true, py })] }],
+      holes: [pRect(fx, fy, fw, fh, { sign: -1 })],
+      dims: [Dm(A, B, m(a), { off: 64 }), Dm(A, E, m(o), { off: 26 }), Lb(A, D, m(s)), Hq(E, D, 'h'), Tx(P(fx + fw / 2, fy + fh / 2), `${nf(fw)} m × ${nf(fh)} m`)] };
+  } },
+  { id: 'buehne', tier: 4, mat: 'parkett', make(c) {
+    const W = V([5, 6], [5.4, 6.4]);
+    const [H, t, cc] = pyth([[3, 2.25, 3.75], [2, 1.5, 2.5], [2.8, 2.1, 3.5], [3.2, 2.4, 4]], [3, 3.2, 3.5], [0.5, 0.8, 1]);
+    const A = P(0, 0), B = P(W, 0), C = P(W, H), D = P(0, H), L = P(-t, 0), Rr = P(r2(W + t), 0);
+    const py = { c: cc, k: H, kt: `${m(H)} (so tief wie die Bühne)`, name: 'g', label: 'Die Grundseite g der Rampe' };
+    return { title: 'Neuer Boden für die Schulbühne', story: `Meisterauftrag! Die Schulbühne bekommt neues Parkett. Vorne ist sie rund, links und rechts führen schräge Rampen hoch. Gemessen wurden nur die schrägen Kanten.`,
+      decomps: [{ cuts: [[A, D], [B, C], [D, C]], parts: [pRect(0, 0, W, H), pSemi(D, C, 1, { dt: `${m(W)} (so breit wie die Bühne)` }), pTri([L, A, D], t, H, { right: true, py }), pTri([B, Rr, C], t, H, { right: true, py, note: '' })] }],
+      holes: [], dims: [Dm(A, B, m(W), { off: 40 }), Hd(P(W / 2, 0), P(W / 2, H), m(H)), Lb(L, D, m(cc)), Lb(Rr, C, m(cc)), Ra(A, L, D), Ra(B, Rr, C)] };
+  } },
+  { id: 'pavillon8', tier: 4, mat: 'dielen', make(c) {
+    const a = V([1.5, 2], [1.6, 1.8]), r = r2(a / (2 * SIN8)), a2 = r2(a / 2), ha = sqrtR(r, a2), ap = a / (2 * TAN8);
+    const oct = regPoly(P(0, 0), P(a, 0), 8, 1), Cc = P(a / 2, ap);
+    const e = V([0.5, 0.75], [0.6, 0.8]), ht = V([1, 1.5], [1.2, 1.25]), bw = r2(a + 2 * e);
+    const py = { c: r, ct: `${m(r)} (Mitte bis Ecke)`, k: a2, kt: `${m(a)} : 2 = ${m(a2)}`, name: 'hₐ', label: 'Die Höhe hₐ des Bestimmungsdreiecks' };
+    return { title: 'Achteck-Pavillon mit Treppe', story: `Meisterauftrag! ${c} bekommt einen achteckigen Pavillon mit Holzboden. Davor liegt eine breite Treppe in Trapezform.`,
+      decomps: [{ cuts: [[P(0, 0), P(a, 0)]], parts: [pReg(oct, 8, a, ha, { py }), pTrap([P(-e, -ht), P(r2(a + e), -ht), P(a, 0), P(0, 0)], bw, a, ht, { ct: `${m(a)} (so lang wie eine Achteckseite)` })] }],
+      holes: [], dims: [Dm(P(-e, -ht), P(r2(a + e), -ht)), Dm(P(r2(a + e), -ht), P(r2(a + e), 0), m(ht), { off: 30 }), Lb(oct[2], oct[3], m(a)), Tr([Cc, oct[4], oct[5]]), Hq(mid(oct[4], oct[5]), Cc, 'hₐ'), Tr([Cc, oct[2]]), Tx(mid(Cc, oct[2]), 'r = ' + m(r)), Dt(Cc)] };
+  } }
+];
+function hof(c, py) {
+  const W = V([6, 7, 8, 9], [6.5, 7.5, 8.4]), H = V([3, 4, 5], [3.2, 3.75, 4.5]);
+  const nice = [[2, 1.5, 2.5], [1.5, 2, 2.5], [2.4, 1.8, 3], [1.8, 2.4, 3], [3, 4, 5], [4, 3, 5]], fit = t => t[0] <= W - 3;
+  const [dd, h, cc] = py ? pyth(nice, [1.5, 2, 2.5, 3], [0.4, 0.6, 0.9, 1.2], fit) : pickT(nice, fit);
+  const c_ = r2(W - dd), A = P(0, H), B = P(W, H), C = P(c_, r2(H + h)), D = P(0, r2(H + h)), F = P(c_, H), G = P(c_, 0);
+  const dt = `${m(W)} − ${m(c_)} = ${m(dd)}`;
+  const pyo = py ? { c: cc, k: dd, kt: dt, name: 'h', label: 'Die Höhe h' } : null;
+  const hT = py ? `${m(h)} (mit Pythagoras)` : m(h);
+  return { title: py ? 'Hof am Hang (nur Schräge gemessen)' : 'Hof am Hang pflastern',
+    story: `${c} lässt den Hof pflastern. Hinten am Hang wird er schmaler.` + (py ? ' Gemessen wurde nur die schräge Kante.' : ' Du kannst auf mehreren Wegen zerlegen.'),
+    decomps: [
+      { cuts: [[A, B]], parts: [pRect(0, 0, W, H), pTrap([A, B, C, D], W, c_, h, { at: `${m(W)} (so lang wie unten)`, py: pyo })] },
+      { cuts: [[A, B], [F, C]], parts: [pRect(0, 0, W, H), pRect(0, H, c_, h, { ht: py ? hT : null, py: pyo }), pTri([F, B, C], dd, h, { right: true, gt: dt, py: pyo })] },
+      { cuts: [[C, G]], parts: [pRect(0, 0, c_, r2(H + h), { ht: `${m(H)} + ${hT} = ${m(H + h)}`, py: pyo }), pTrap([G, P(W, 0), B, C], r2(H + h), H, dd, { at: `${m(H)} + ${hT} = ${m(H + h)}`, ht: dt, py: pyo, note: ' Dieses Trapez liegt auf der Seite: Die parallelen Seiten stehen senkrecht.' })] }],
+    holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(W, 0), B), Dm(D, C), py ? Lb(B, C, m(cc)) : Dm(A, D)] };
+}
+
+const TAGS = { rechteck: 'Rechteck', quadrat: 'Quadrat', dreieck: 'Dreieck', parallelogramm: 'Parallelogramm', trapez: 'Trapez', raute: 'Raute', drachen: 'Drachen', halbkreis: 'Halbkreis', vieleck: 'Vieleck' };
+/* Je mehr Aufträge erledigt sind, desto öfter kommen Kommazahlen */
+const decChance = done => done < 2 ? 0 : Math.min(0.85, 0.2 + 0.1 * done);
+function buildJob(tpl, done = 0, forceDec) {
+  DEC = forceDec ?? R.chance(decChance(done));
+  const cust = R.pick(NAMES), s = tpl.make(cust);
+  const job = Object.assign({ id: uid(), tpl: tpl.id, tier: tpl.tier, mat: tpl.mat, cust, dec: DEC }, s);
+  DEC = false;
+  const map = new Map();
+  job.decomps.forEach(d => d.parts.forEach(p => (p.corners || p.pts).forEach(q => map.set(pk(q), P(q.x, q.y)))));
+  job.snaps = [...map.values()];
+  job.decomps.forEach(d => { const set = new Set(); d.cuts.forEach(([a, b]) => atomize(a, b, job.snaps).forEach(k => set.add(k))); d.atoms = [...set]; });
+  const minParts = Math.min(...job.decomps.map(d => d.parts.length)) + job.holes.length;
+  const pyCount = new Set(job.decomps[0].parts.concat(job.holes).filter(p => p.py).map(p => p.py.c + '|' + p.py.k)).size;
+  job.py = pyCount > 0;
+  job.steps = minParts + 2 * pyCount + 2;
+  job.laborBase = round5((25 + TIER_BONUS[tpl.tier] + job.steps * 20 * TIER_MULT[tpl.tier]) * (job.dec ? 1.25 : 1));
+  job.area = job.decomps[0].parts.reduce((a, p) => a + p.area, 0) - job.holes.reduce((a, p) => a + p.area, 0);
+  job.need = packs(job.area, MAT[job.mat]);
+  const tags = new Set(); job.decomps[0].parts.concat(job.holes).forEach(p => tags.add(TAGS[p.kind]));
+  job.tags = [...tags]; if (job.py) job.tags.push(pyCount > 1 ? '2× Pythagoras' : 'Pythagoras'); if (job.dec) job.tags.push('Kommazahlen'); if (job.holes.length) job.tags.push('Aussparung'); if (job.decomps.length > 1) job.tags.push('Mehrere Wege');
+  Object.assign(job, { phase: 'cut', cut: [], cutN: 0, dIdx: -1, ps: [], sel: 0, tot: { done: false, val: null, hint: 0, err: 0 }, ord: { hint: 0, qty: null }, err: 0, costs: 0, solved: 0, mis: 0, guides: tpl.tier === 1 });
+  return job;
+}
+const partsOf = job => job.decomps[job.dIdx].parts.concat(job.holes);
+
+/* ---------- Spielstand ---------- */
+const UP = {
+  werbung: { name: 'Werbung', price: 300, desc: 'Anzeige im Gemeindeblatt: 4 statt 3 Angebote und 15 % mehr Lohn.', icon: '<path d="M4 12v4h4l8 5V7L8 12H4z" fill="#f5b800"/><path d="M19 9c1.5 1.5 1.5 4.5 0 6" stroke="#f5b800" stroke-width="2" fill="none"/>' },
+  lager: { name: 'Eigenes Lager', price: 250, desc: 'Zu viel bestelltes Material kommt ins Lager: 80 % zurück statt nichts.', icon: '<path d="M3 11l9-6 9 6v9H3z" fill="#f5b800"/><rect x="8" y="13" width="8" height="7" fill="#16213a"/>' },
+  wagen: { name: 'Lieferwagen', price: 200, desc: 'Du holst fehlendes Material selbst. Keine Gebühr für Nachlieferungen (sonst 60 €).', icon: '<rect x="2" y="7" width="12" height="9" fill="#f5b800"/><path d="M14 10h4l3 3v3h-7z" fill="#f5b800"/><circle cx="6" cy="18" r="2" fill="#fff"/><circle cx="17" cy="18" r="2" fill="#fff"/>' },
+  meister: { name: 'Meisterbrief', price: 450, desc: 'Kunden zahlen für fehlerfreie Arbeit mehr: Bonus 40 % statt 20 % vom Lohn.', icon: '<circle cx="12" cy="10" r="6" fill="#f5b800"/><path d="M8 15l-2 7 6-3 6 3-2-7" fill="#f5b800"/>' }
+};
+const newGame = () => ({ cash: START_CASH, ruf: 1, up: {}, done: 0, offers: [], job: null, clean: 0 });
+const firmValue = g => Math.round(g.cash + Object.keys(g.up).reduce((a, k) => a + UP[k].price * 0.7, 0));
+/* Ruf: pro Stern über 1 gibt es 10 % mehr Lohn (bei 0 Sternen 10 % weniger) */
+const rufMult = g => 1 + 0.1 * (g.ruf - 1);
+const laborOf = (job, g) => round5(job.laborBase * (g.up.werbung ? 1.15 : 1) * rufMult(g));
+const tierOpen = (g, t) => g.done >= TIER_JOBS[t];
+const TIERS = [1, 2, 3, 4];
+const TIER_INFO = { 2: 'Pythagoras, Halbkreise, Trapeze', 3: 'Vielecke, Aussparungen, Großaufträge', 4: 'Meisteraufträge: Dächer, Bühnen, Achteck-Pavillons' };
+
+function makeOffers(g) {
+  const n = g.up.werbung ? 4 : 3, tiers = TIERS.filter(t => tierOpen(g, t)), top = Math.max(...tiers), used = new Set(), offers = [];
+  const pool = TPL.filter(t => tiers.includes(t.tier));
+  const draw = cond => { const l = pool.filter(t => !used.has(t.id) && cond(t)); if (!l.length) return null; const w = l.flatMap(t => t.tier === top ? [t, t, t] : t.tier === top - 1 ? [t, t] : [t]); const t = R.pick(w); used.add(t.id); return t; };
+  const first = draw(t => t.tier === top); if (first) offers.push(buildJob(first, g.done));
+  while (offers.length < n) { const t = draw(() => true); if (!t) break; offers.push(buildJob(t, g.done)); }
+  g.offers = offers;
+}
+
+/* ---------- Zustand ---------- */
+const LS = { practice: 'mb.v1.practice', round: 'mb.v1.round', teacher: 'mb.v1.teacher', sound: 'mb.v1.sound' };
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+const S = {
+  screen: 'start', mode: null, practice: load(LS.practice), round: load(LS.round), teacher: load(LS.teacher),
+  sound: load(LS.sound) !== false, input: '', room: null, offset: 0, overlay: null, settle: null, form: {}, fx: {},
+  cutStart: null, dragging: false, dirty: false, tMinutes: 25, kickConfirm: null, err: '', busy: false, offline: false
+};
+const G = () => S.mode === 'round' ? (S.round && S.round.game) : S.practice;
+function save() { store(LS.practice, S.practice); store(LS.round, S.round); store(LS.teacher, S.teacher); }
+
+/* ---------- Ton ---------- */
+let AC = null;
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function tone(f, d, type = 'sine', vol = 0.12, delay = 0) {
+  if (!S.sound) return; const a = ac(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + delay;
+  o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+const SFX = {
+  tap() { tone(520, 0.04, 'triangle', 0.05); },
+  snip() { tone(2400, 0.05, 'square', 0.04); tone(1700, 0.06, 'square', 0.04, 0.06); },
+  ok() { tone(660, 0.09, 'sine', 0.12); tone(990, 0.14, 'sine', 0.1, 0.08); },
+  bad() { tone(190, 0.2, 'sawtooth', 0.06); },
+  coin() { [988, 1319, 1568].forEach((f, i) => tone(f, 0.16, 'triangle', 0.09, i * 0.08)); },
+  big() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.1, i * 0.1)); }
+};
+
+/* ---------- Feedback ---------- */
+let toastT = null;
+function toast(msg, type = '') { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + type; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', msg.length > 70 ? 4800 : 3000); }
+function floatAt(text, color, el) {
+  const target = el || $('#cash'); let x = innerWidth / 2, y = 90;
+  if (target) { const r = target.getBoundingClientRect(); x = r.left + r.width / 2; y = r.bottom + 4; }
+  const f = document.createElement('div'); f.className = 'float'; f.textContent = text; f.style.color = color; f.style.left = (x - 30) + 'px'; f.style.top = y + 'px';
+  document.body.appendChild(f); setTimeout(() => f.remove(), 1200);
+}
+function confetti() {
+  const cv = $('#confetti'), ctx = cv.getContext('2d'); cv.width = innerWidth; cv.height = innerHeight;
+  const ps = Array.from({ length: 140 }, () => ({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 4, s: 5 + Math.random() * 6, c: R.pick(COLORS), r: Math.random() * 6, vr: (Math.random() - .5) * .4 }));
+  let fr = 0; (function step() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ps.forEach(p => { p.vy += .38; p.x += p.vx; p.y += p.vy; p.vx *= .99; p.r += p.vr; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore(); });
+    if (++fr < 110) requestAnimationFrame(step); else ctx.clearRect(0, 0, cv.width, cv.height);
+  })();
+}
+function pay(cost, el) { const g = G(); g.cash -= cost; if (g.job) g.job.costs += cost; floatAt('−' + cost + ' €', '#ff7b6b', el); S.dirty = true; }
+
+/* ---------- Server ---------- */
+async function rpc(fn, args) {
+  const headers = { 'Content-Type': 'application/json', apikey: SB.key };
+  if (/^eyJ/.test(SB.key)) headers.Authorization = 'Bearer ' + SB.key;
+  let r;
+  try { r = await fetch(SB.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(args || {}) }); }
+  catch (e) { const err = new Error('offline'); err.code = 'offline'; throw err; }
+  const text = await r.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+  if (!r.ok) { const msg = data && data.message ? data.message : 'http'; const err = new Error(msg); err.code = msg; throw err; }
+  return data;
+}
+const ERR = { room_not_found: 'Diesen Raum gibt es nicht. Prüfe den Code.', name_taken: 'Diesen Firmennamen gibt es in der Runde schon. Nimm einen anderen.', bad_name: 'Der Firmenname braucht 2 bis 24 Zeichen.', room_full: 'Der Raum ist voll.', offline: 'Keine Verbindung zum Server. Ist das WLAN an?', not_allowed: 'Keine Berechtigung für diesen Raum.' };
+const errText = e => ERR[e.code] || ('Fehler: ' + (e.code || e.message));
+
+function syncClock(st) { if (st && st.now) S.offset = Date.parse(st.now) - Date.now(); }
+const timeLeft = () => S.room && S.room.ends_at ? Date.parse(S.room.ends_at) - (Date.now() + S.offset) : 0;
+
+async function poll() {
+  if (S.mode !== 'round' || !S.round) return;
+  try {
+    const st = await rpc('mb_state', { p_code: S.round.code }); S.offline = false;
+    if (!st) { toast('Der Raum existiert nicht mehr.', 'bad'); leaveRound(); return; }
+    syncClock(st); S.room = st; handleRoom();
+  } catch (e) { S.offline = true; }
+}
+function handleRoom() {
+  const st = S.room, rd = S.round; if (!st || !rd) return;
+  if (!st.players.some(p => p.id === rd.id) && rd.joinedAt && Date.now() - rd.joinedAt > 8000) { toast('Du wurdest aus dem Raum entfernt. Tritt mit einem anderen Firmennamen neu bei.', 'bad'); leaveRound(); return; }
+  if (st.status === 'running' && timeLeft() > 0) {
+    if (rd.roundNo !== st.round) { rd.roundNo = st.round; rd.game = newGame(); makeOffers(rd.game); S.screen = 'board'; S.input = ''; S.overlay = null; save(); S.dirty = true; SFX.big(); toast('Die Runde läuft! Viel Erfolg.', 'good'); render(); return; }
+    if (S.screen === 'wait' || S.screen === 'end') { S.screen = rd.game && rd.game.job ? 'job' : 'board'; render(); return; }
+  } else if (st.status === 'lobby') {
+    if (S.screen !== 'wait' && ['board', 'job', 'shop', 'end'].includes(S.screen)) { S.screen = 'wait'; render(); return; }
+  } else {
+    if (rd.game && rd.roundNo === st.round && ['board', 'job', 'shop', 'wait'].includes(S.screen)) { endRound(); return; }
+    if (S.screen === 'wait' && rd.roundNo !== st.round) { S.screen = 'end'; render(); return; }
+  }
+  refreshLive();
+}
+function endRound() { report(true); S.overlay = S.overlay === 'settle' ? null : S.overlay; S.screen = 'end'; S.input = ''; SFX.big(); render(); }
+async function report(force) {
+  if (S.mode !== 'round' || !S.round || !S.round.game || S.round.roundNo == null) return;
+  if (!S.dirty && !force) return;
+  const g = S.round.game; S.dirty = false;
+  try {
+    const res = await rpc('mb_report', { p_token: S.round.token, p_round: S.round.roundNo, p_value: firmValue(g), p_cash: Math.round(g.cash), p_jobs: g.done, p_stars: g.ruf });
+    if (res && res.ok === false && res.reason === 'kicked') { toast('Du wurdest aus dem Raum entfernt.', 'bad'); leaveRound(); }
+    if (res && res.ok === false && res.reason === 'unknown') { toast('Dein Zugang ist abgelaufen. Bitte neu beitreten.', 'bad'); leaveRound(); }
+  } catch (e) { S.dirty = true; }
+}
+function leaveRound() { S.round = null; S.room = null; S.mode = null; S.screen = 'start'; S.overlay = null; save(); render(); }
+async function teacherPoll() {
+  if (S.screen !== 'teacher' || !S.teacher) return;
+  try { const st = await rpc('mb_state', { p_code: S.teacher.code }); syncClock(st); S.room = st; S.offline = false; if (!st) { S.teacher = null; save(); } render(); }
+  catch (e) { S.offline = true; renderTeacherStatus(); }
+}
+setInterval(poll, 3000);
+setInterval(() => report(false), 4000);
+setInterval(teacherPoll, 2000);
+setInterval(tick, 500);
+function tick() {
+  if (!S.room || !S.room.ends_at) return;
+  const left = timeLeft(), running = S.room.status === 'running';
+  const el = $('#timer'); if (el) { el.textContent = running ? mmss(left) : '0:00'; el.parentElement.classList.toggle('low', running && left < 60000); }
+  const tt = $('#ttimer'); if (tt) tt.textContent = running ? mmss(left) : (S.room.status === 'lobby' ? mmss(S.tMinutes * 60000) : '0:00');
+  if (S.mode === 'round' && running && left <= 0 && ['board', 'job', 'shop'].includes(S.screen)) endRound();
+}
+
+/* ---------- Figur (SVG) ---------- */
+let FIG = null;
+function figSVG(job, opt = {}) {
+  const thumb = !!opt.thumb, calc = !thumb && job.phase !== 'cut';
+  const parts = calc ? job.decomps[job.dIdx].parts : job.decomps[0].parts, holes = job.holes;
+  const VW = 1000, VH = thumb ? 560 : 720, pad = thumb ? 40 : 100;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  job.decomps[0].parts.forEach(p => p.pts.forEach(q => { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }));
+  const bw = Math.max(x1 - x0, 1e-3), bh = Math.max(y1 - y0, 1e-3), k = Math.min((VW - 2 * pad) / bw, (VH - 2 * pad) / bh);
+  const ox = (VW - bw * k) / 2, oy = (VH - bh * k) / 2;
+  const T = p => ({ x: ox + (p.x - x0) * k, y: oy + (y1 - p.y) * k });
+  const path = pts => 'M' + pts.map(p => { const q = T(p); return q.x.toFixed(1) + ' ' + q.y.toFixed(1); }).join('L') + 'Z';
+  const center = T(P((x0 + x1) / 2, (y0 + y1) / 2));
+  let s = `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">`;
+  if (!calc) s += '<g>' + parts.map(p => `<path d="${path(p.pts)}" class="u-edge"/>`).join('') + parts.map(p => `<path d="${path(p.pts)}" class="u-fill"/>`).join('') + '</g>';
+  else {
+    const pop = S.fx.pop;
+    s += '<g>' + parts.map((p, i) => `<path d="${path(p.pts)}" class="part${i === job.sel ? ' sel' : ''}${pop ? ' pop' : ''}" data-part="${i}" style="--c:${COLORS[i % COLORS.length]};--d:${i * 90}ms"/>`).join('') + '</g>';
+  }
+  if (holes.length) {
+    s += '<g>' + holes.map(h => `<path d="${path(h.pts)}" class="h-edge"/>`).join('');
+    s += holes.map((h, j) => { const i = (calc ? parts.length : 0) + j; return `<path d="${path(h.pts)}" class="h-fill${calc && i === job.sel ? ' sel' : ''}" ${calc ? `data-part="${i}"` : ''}/>`; }).join('') + '</g>';
+  }
+  if (thumb) return s + '</svg>';
+  FIG = { T, center, snaps: job.snaps.map(p => T(p)) };
+  s += '<g>' + job.dims.map(d => dimSVG(d, T, center)).join('') + '</g>';
+  if (calc) {
+    const all = partsOf(job);
+    s += '<g>' + all.map((p, i) => {
+      const c = T(centroid(p.pts)), st = job.ps[i], neg = p.sign < 0;
+      let b = `<g class="badge${neg ? ' neg' : ''}${st.done ? ' ok' : ''}" data-part="${i}" style="cursor:pointer"><circle cx="${c.x}" cy="${c.y}" r="21"/><text x="${c.x}" y="${c.y + 6}">A${i + 1}</text></g>`;
+      if (st.done) b += pill(c.x, c.y + 40, (neg ? '− ' : '') + nf2(st.val) + ' m²', 'ok');
+      return b;
+    }).join('') + '</g>';
+  } else {
+    if (job.guides) s += '<g>' + job.decomps[0].cuts.map(([a, b]) => { const p = T(a), q = T(b); return `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" class="guide"/>`; }).join('') + '</g>';
+    s += '<g>' + job.cut.map(kk => { const [a, b] = unk(kk).map(T); return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="cutline"/>`; }).join('') + '</g>';
+    s += '<line id="rubber" class="rubber" x1="0" y1="0" x2="0" y2="0" visibility="hidden"/>';
+    s += '<g>' + FIG.snaps.map((q, i) => `<circle cx="${q.x}" cy="${q.y}" r="10" class="snap${S.cutStart === i ? ' on' : ''}" data-snap="${i}"/>`).join('') + '</g>';
+  }
+  return s + '</svg>';
+}
+function pill(x, y, text, cls = '') { const w = text.length * 9.6 + 20; return `<g class="pill ${cls}"><rect x="${(x - w / 2).toFixed(1)}" y="${(y - 15).toFixed(1)}" width="${w.toFixed(1)}" height="30" rx="15"/><text x="${x.toFixed(1)}" y="${(y + 6).toFixed(1)}">${esc(text)}</text></g>`; }
+function unit(v) { const l = Math.hypot(v.x, v.y) || 1; return { x: v.x / l, y: v.y / l }; }
+function outward(A, B, center) {
+  const u = unit({ x: B.x - A.x, y: B.y - A.y }); let n = { x: -u.y, y: u.x };
+  const M = { x: (A.x + B.x) / 2 - center.x, y: (A.y + B.y) / 2 - center.y };
+  if (n.x * M.x + n.y * M.y < 0) n = { x: -n.x, y: -n.y };
+  return { u, n };
+}
+function dimSVG(d, T, center) {
+  if (d.t === 'dim') {
+    const A = T(d.a), B = T(d.b); const { u, n } = outward(A, B, center);
+    let v; if (d.sh) { const q = T(add(d.a, d.sh)); v = { x: q.x - A.x, y: q.y - A.y }; } else { const off = d.off ?? 34; v = { x: n.x * off, y: n.y * off }; }
+    const A2 = { x: A.x + v.x, y: A.y + v.y }, B2 = { x: B.x + v.x, y: B.y + v.y }, vl = Math.hypot(v.x, v.y);
+    const vn = vl > 0 ? { x: v.x / vl, y: v.y / vl } : n;
+    let s = '';
+    if (vl > 8 && !d.sh) s += `<line x1="${A.x}" y1="${A.y}" x2="${A2.x + vn.x * 7}" y2="${A2.y + vn.y * 7}" class="extline"/><line x1="${B.x}" y1="${B.y}" x2="${B2.x + vn.x * 7}" y2="${B2.y + vn.y * 7}" class="extline"/>`;
+    s += `<line x1="${A2.x}" y1="${A2.y}" x2="${B2.x}" y2="${B2.y}" class="dimline"/>`;
+    const t = { x: (u.x + n.x) * 6, y: (u.y + n.y) * 6 };
+    [A2, B2].forEach(p => s += `<line x1="${p.x - t.x}" y1="${p.y - t.y}" x2="${p.x + t.x}" y2="${p.y + t.y}" class="dimline" style="stroke-width:2.4"/>`);
+    return s + pill((A2.x + B2.x) / 2, (A2.y + B2.y) / 2, d.text);
+  }
+  if (d.t === 'h') {
+    const A = T(d.a), B = T(d.b), u = unit({ x: B.x - A.x, y: B.y - A.y }), v = { x: u.y, y: -u.x }, z = 13;
+    return `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" class="hline"/><path d="M${A.x + u.x * z} ${A.y + u.y * z}L${A.x + u.x * z + v.x * z} ${A.y + u.y * z + v.y * z}L${A.x + v.x * z} ${A.y + v.y * z}" class="raline"/>` + pill((A.x + B.x) / 2, (A.y + B.y) / 2, d.text, 'y');
+  }
+  if (d.t === 'lbl') { const A = T(d.a), B = T(d.b), { n } = outward(A, B, center); return pill((A.x + B.x) / 2 + n.x * 24, (A.y + B.y) / 2 + n.y * 24, d.text); }
+  if (d.t === 'ra') { const A = T(d.a), u = unit({ x: T(d.b).x - A.x, y: T(d.b).y - A.y }), v = unit({ x: T(d.c).x - A.x, y: T(d.c).y - A.y }), z = 16; return `<path d="M${A.x + u.x * z} ${A.y + u.y * z}L${A.x + u.x * z + v.x * z} ${A.y + u.y * z + v.y * z}L${A.x + v.x * z} ${A.y + v.y * z}" class="raline w"/>`; }
+  if (d.t === 'txt') { const A = T(d.a); return pill(A.x, A.y, d.text); }
+  if (d.t === 'tri') return `<path d="M${d.pts.map(p => { const q = T(p); return q.x + ' ' + q.y; }).join('L')}Z" class="triline"/>`;
+  if (d.t === 'dot') { const A = T(d.a); return `<circle cx="${A.x}" cy="${A.y}" r="4.5" fill="#fff"/>`; }
+  return '';
+}
+
+/* ---------- Schneiden ---------- */
+function cutState(job) {
+  const comp = job.decomps.map((d, i) => i).filter(i => job.cut.every(k => job.decomps[i].atoms.includes(k)));
+  return { complete: comp.filter(i => job.decomps[i].atoms.length === job.cut.length), more: comp.some(i => job.decomps[i].atoms.length > job.cut.length) };
+}
+function tryCut(ia, ib) {
+  const job = G().job, a = job.snaps[ia], b = job.snaps[ib], at = atomize(a, b, job.snaps);
+  if (!at.length) return;
+  if (at.every(k => job.cut.includes(k))) { toast('Hier hast du schon geschnitten.'); return; }
+  const next = [...new Set([...job.cut, ...at])];
+  if (!job.decomps.some(d => next.every(k => d.atoms.includes(k)))) {
+    job.mis++; pay(COSTS.miscut); SFX.bad(); S.fx.shakeFig = true;
+    toast('Dieser Schnitt bringt dich nicht weiter (−5 € Verschnitt). Schneide so, dass Flächen entstehen, die du berechnen kannst.', 'bad');
+    return;
+  }
+  job.cut = next; job.cutN++; SFX.snip();
+  const st = cutState(job);
+  if (st.complete.length && !st.more) finishCut(st.complete[0]);
+  else if (st.complete.length) toast('Fertig zerlegt? Dann tippe auf "Fertig geschnitten". Du kannst auch weiter schneiden.');
+}
+function finishCut(i) {
+  const job = G().job; job.dIdx = i; job.phase = 'calc';
+  job.ps = partsOf(job).map(() => ({ kind: false, done: false, val: null, hint: 0, err: 0 }));
+  job.sel = 0; S.fx.pop = true; S.input = ''; S.cutStart = null; SFX.ok(); save();
+}
+
+/* ---------- Rechnen ---------- */
+function nextOpen(job) { const n = job.ps.length; for (let k = 1; k <= n; k++) { const i = (job.sel + k) % n; if (!job.ps[i].done) return i; } return -1; }
+function partDone(job) {
+  const n = nextOpen(job);
+  if (n === -1) { job.phase = 'total'; S.input = ''; toast('Alle Teilflächen berechnet. Jetzt die Gesamtfläche!', 'good'); }
+  else job.sel = n;
+}
+function submitPart() {
+  const g = G(), job = g.job, p = partsOf(job)[job.sel], st = job.ps[job.sel];
+  const v = parseNum(S.input);
+  if (isNaN(v)) { toast('Tippe zuerst eine Zahl ein.'); return; }
+  if (Math.abs(v - p.area) <= ptol(p)) {
+    st.done = true; st.val = v; S.input = ''; SFX.ok(); floatAt('✓', '#34c77b', $('#disp'));
+    partDone(job);
+  } else {
+    st.err++; job.err++; pay(COSTS.wrong); SFX.bad(); S.fx.shake = true;
+    const trap = p.traps.find(t => Math.abs(v - t.v) <= tol(t.v));
+    toast(trap ? trap.msg + ' (−10 € Nacharbeit)' : 'Stimmt noch nicht. Prüfe Maße und Formel. (−10 € Nacharbeit)', 'bad');
+    S.input = '';
+  }
+  S.dirty = true; save(); render();
+}
+function chooseKind(k) {
+  const job = G().job, p = partsOf(job)[job.sel], st = job.ps[job.sel];
+  if (p.accept.includes(k)) { st.kind = true; SFX.tap(); }
+  else { job.err++; pay(COSTS.kind); SFX.bad(); toast(`Das ist kein ${KINDS[k]}. Schau dir Ecken und Seiten genau an. (−5 €)`, 'bad'); }
+  save(); render();
+}
+function partHint() {
+  const job = G().job, p = partsOf(job)[job.sel], st = job.ps[job.sel];
+  if (!st.kind) { pay(COSTS.hints[0]); st.kind = true; toast(`A${job.sel + 1} ist ein ${KINDS[p.kind]}.`); save(); render(); return; }
+  if (st.hint >= 3) return;
+  const cost = COSTS.hints[st.hint]; pay(cost); st.hint++;
+  if (st.hint === 3) { st.done = true; st.val = r2(p.area); job.solved++; S.input = ''; toast('Lösung eingetragen. Diesmal gibt es keinen Bonus für fehlerfreie Arbeit.'); partDone(job); }
+  save(); render();
+}
+function totalTarget(job) { return partsOf(job).reduce((a, p) => a + p.sign * p.area, 0); }
+function submitTotal() {
+  const job = G().job, v = parseNum(S.input); if (isNaN(v)) { toast('Tippe zuerst eine Zahl ein.'); return; }
+  const parts = partsOf(job), A = totalTarget(job), own = parts.reduce((a, p, i) => a + p.sign * job.ps[i].val, 0);
+  const tl = parts.reduce((a, p) => a + ptol(p), 0);
+  if (Math.abs(v - A) <= tl || Math.abs(v - own) <= 0.015) {
+    job.tot.done = true; job.tot.val = v; job.phase = 'order'; S.input = ''; SFX.ok(); toast('Gesamtfläche stimmt. Jetzt Material bestellen!', 'good');
+  } else {
+    job.err++; job.tot.err++; pay(COSTS.wrong); SFX.bad(); S.fx.shake = true; S.input = '';
+    const sumAbs = parts.reduce((a, p, i) => a + job.ps[i].val, 0);
+    toast(job.holes.length && Math.abs(v - sumAbs) <= tl ? 'Aussparungen musst du abziehen, nicht addieren. (−10 €)' : 'Die Gesamtfläche stimmt noch nicht. Addiere die Teilflächen, ziehe Aussparungen ab. (−10 €)', 'bad');
+  }
+  S.dirty = true; save(); render();
+}
+function totalHint() {
+  const job = G().job; if (job.tot.hint >= 3) return;
+  pay(COSTS.hints[job.tot.hint]); job.tot.hint++;
+  if (job.tot.hint === 3) { job.solved++; job.tot.done = true; job.tot.val = r2(totalTarget(job)); job.phase = 'order'; S.input = ''; toast('Gesamtfläche eingetragen.'); }
+  save(); render();
+}
+function totalExpr(job) { return partsOf(job).map((p, i) => (i === 0 ? (p.sign < 0 ? '− ' : '') : (p.sign < 0 ? ' − ' : ' + ')) + nf2(job.ps[i].val)).join(''); }
+
+/* ---------- Bestellen und Abrechnung ---------- */
+function submitOrder() {
+  const g = G(), job = g.job, q = parseInt(S.input, 10);
+  if (!q || q < 1 || q > 999) { toast('Bestelle mindestens 1 ganze Einheit.'); return; }
+  job.ord.qty = q; S.input = '';
+  const M = MAT[job.mat], needS = packs(job.tot.val, M), target = q === needS ? needS : job.need;
+  const labor = laborOf(job, g), income = labor + job.need * M.price;
+  const mat = Math.max(q, target) * M.price, short = q < target, over = q > target;
+  const fee = short && !g.up.wagen ? COSTS.refill : 0;
+  const refund = over ? Math.round((q - target) * M.price * (g.up.lager ? 0.8 : 0)) : 0;
+  const clean = job.err === 0 && job.solved === 0;
+  const bonus = clean ? Math.round(labor * (g.up.meister ? 0.4 : 0.2)) : 0;
+  const net = income - mat - fee + refund + bonus;
+  const dr = clean ? 0.5 : (job.err >= 3 || job.solved > 0) ? -0.5 : 0;
+  const before = [2, 3, 4].filter(t => tierOpen(g, t));
+  g.cash += net; g.ruf = clamp(g.ruf + dr, 0, 5); g.done++; if (clean) g.clean++;
+  const unlocked = [2, 3, 4].filter(t => tierOpen(g, t) && !before.includes(t));
+  S.settle = { title: job.title, labor, income, need: target, q, unit: M.unit, units: M.units, price: M.price, mat, fee, refund, bonus, costs: job.costs, profit: net - job.costs, net, dr, clean, err: job.err, solved: job.solved, short, over, unlocked, lager: !!g.up.lager, wagen: !!g.up.wagen };
+  g.job = null; makeOffers(g); S.overlay = 'settle'; S.dirty = true; save();
+  floatAt('+' + Math.round(net) + ' €', '#34c77b');
+  if (clean) { SFX.big(); setTimeout(confetti, 120); } else SFX.coin();
+  report(true); render();
+}
+
+/* ---------- Rendering ---------- */
+function starRow(v, z = 15, empty = 'rgba(255,255,255,.2)') {
+  let s = '';
+  for (let i = 1; i <= 5; i++) {
+    const f = v >= i ? 1 : v >= i - 0.5 ? 0.5 : 0, id = 'sg' + uid();
+    s += `<svg width="${z}" height="${z}" viewBox="0 0 24 24"><defs><linearGradient id="${id}"><stop offset="${f * 100}%" stop-color="#f5b800"/><stop offset="${f * 100}%" stop-color="${empty}"/></linearGradient></defs><path fill="url(#${id})" d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg>`;
+  }
+  return `<span class="stars">${s}</span>`;
+}
+const LOGO = '<svg width="38" height="38" viewBox="0 0 40 40"><path d="M5 35 L35 35 L5 5Z" fill="#f5b800" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M11 29 L22 29 L11 18Z" fill="#14243d"/><path d="M5 35h5v-5" stroke="#14243d" stroke-width="2" fill="none"/></svg>';
+const ICON = {
+  sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9c1.3 1.6 1.3 4.4 0 6M19 6c3 3.5 3 8.5 0 12"/></svg>',
+  mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
+  help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1.9-1.1 1.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  shop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 20h18M5 20V10l7-5 7 5v10M10 20v-6h4v6"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v4M8 20h8"/></svg>'
+};
+
+function header() {
+  const g = G(), round = S.mode === 'round', job = g && g.job;
+  const me = round && S.room ? S.room.players.findIndex(p => p.id === S.round.id) : -1;
+  const name = round ? S.round.name : 'Training';
+  return `<header class="bar">
+    <button class="logo" data-act="home" aria-label="Startseite">${LOGO}<span><b>Meisterbetrieb</b><span class="firm">${esc(name)}</span></span></button>
+    <div class="stats">
+      <div class="stat ${g.cash < 0 ? 'neg' : ''}"><small>Konto</small><b id="cash">${eur(g.cash)}</b></div>
+      <div class="stat wert"><small>Firmenwert</small><b>${eur(firmValue(g))}</b></div>
+      <div class="stat"><small>Ruf</small><b>${starRow(g.ruf, 15)}</b></div>
+      ${round ? `<div class="stat timer"><small>Zeit</small><b id="timer">${S.room && S.room.status === 'running' ? mmss(timeLeft()) : '0:00'}</b></div>
+      <button class="stat" data-act="lb"><small>Platz</small><b>${me >= 0 ? (me + 1) + '/' + S.room.players.length : '·'}</b></button>` : ''}
+    </div>
+    <nav class="navbtns">
+      <button class="nb ${S.screen === 'board' || S.screen === 'job' ? 'on' : ''}" data-act="${job ? 'tojob' : 'board'}">${ICON.list}<span class="lbl">${job ? 'Auftrag' : 'Aufträge'}</span></button>
+      <button class="nb ${S.screen === 'shop' ? 'on' : ''}" data-act="shop">${ICON.shop}<span class="lbl">Investieren</span></button>
+      <button class="nb" data-act="rules" aria-label="Regeln">${ICON.help}</button>
+      <button class="nb" data-act="sound" aria-label="Ton">${S.sound ? ICON.sound : ICON.mute}</button>
+    </nav>
+  </header>`;
+}
+
+function renderStart() {
+  const hasRound = S.round && S.round.code;
+  return `<div class="start"><div class="start-inner">
+    <div class="brand">${LOGO.replace('width="38" height="38"', 'width="76" height="76"')}<h1>Meisterbetrieb</h1></div>
+    <p class="brand-sub">Du führst einen Handwerksbetrieb. Zerlege Grundrisse, berechne Flächen, bestelle Material und mach Gewinn. Wer sauber rechnet, wird reich.</p>
+    <div class="start-cards">
+      <button class="bigcard main" data-act="go-join"><h2>${hasRound ? 'Zurück zur Runde' : 'Klassenrunde'}</h2><p>${hasRound ? `Raum ${esc(S.round.code)}, Firma ${esc(S.round.name)}` : 'Mit dem Raumcode beitreten. Alle starten gleichzeitig, die Rangliste läuft live.'}</p><span class="tagline">${hasRound ? 'Weiterspielen' : 'Raumcode eingeben'}</span></button>
+      <button class="bigcard" data-act="go-practice"><h2>Training</h2><p>Ohne Zeitlimit und ohne Rangliste. Der Spielstand bleibt auf diesem Gerät.</p><span class="tagline" style="color:var(--ink)">${S.practice ? 'Weiterspielen' : 'Neue Firma gründen'}</span></button>
+    </div>
+    <div class="start-links"><button class="link" data-act="rules">So funktioniert's</button><button class="link" data-act="go-teacher">Lehrkraft: Runde leiten</button></div>
+  </div></div>`;
+}
+function renderJoin() {
+  const f = S.form;
+  return `<div class="start"><div class="start-inner">
+    <div class="brand">${LOGO}<h1 style="font-size:40px">Klassenrunde</h1></div>
+    <div class="form">
+      <label>Raumcode <input class="code" id="f-code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(f.code || '')}" placeholder="ABCD"></label>
+      <label>Name deiner Firma <input id="f-name" maxlength="24" autocomplete="off" value="${esc(f.name || '')}" placeholder="z. B. ${esc(R.pick(FIRMS))}"></label>
+      <div class="row"><button class="btn" data-act="firm-suggest">Namen vorschlagen</button><span class="muted small">Keine echten Namen. Die Rangliste sieht die ganze Klasse.</span></div>
+      ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
+      <button class="btn primary big" data-act="join" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Verbinde …' : 'Beitreten'}</button>
+    </div>
+    <div class="start-links"><button class="link" data-act="home">Zurück</button></div>
+  </div></div>`;
+}
+
+function renderBoard() {
+  const g = G();
+  const offers = g.offers.map(j => `<article class="offer">
+      <div class="thumb">${figSVG(j, { thumb: true })}<span class="tier">Stufe ${j.tier}</span></div>
+      <div class="o-body"><h3>${esc(j.title)}</h3><p class="cust">${esc(j.cust)} · ${esc(MAT[j.mat].name)}</p>
+        <div class="tags">${j.tags.map(t => `<span class="chip ${/Pythagoras|Komma/.test(t) ? 'py' : t === 'Aussparung' ? 'neg' : ''}">${t}</span>`).join('')}</div>
+        <div class="o-foot"><div><small>Lohn</small><b>${eur(laborOf(j, g))}</b></div><div><small>Schritte</small><b>${j.steps}</b></div>
+        <button class="btn primary" data-act="accept" data-id="${j.id}">Annehmen</button></div></div></article>`).join('');
+  const lockedTier = [2, 3, 4].find(t => !tierOpen(g, t));
+  const left = lockedTier ? TIER_JOBS[lockedTier] - g.done : 0;
+  const teaser = lockedTier ? `<article class="offer locked"><div class="thumb">${TIER_INFO[lockedTier]}</div>
+    <div class="o-body"><h3>Stufe ${lockedTier} gesperrt</h3><p class="cust">Wird nach ${TIER_JOBS[lockedTier]} erledigten Aufträgen freigeschaltet. Noch ${left} ${left === 1 ? 'Auftrag' : 'Aufträge'}.</p>
+    <div class="o-foot"><div><small>Erledigt</small><b>${g.done} / ${TIER_JOBS[lockedTier]}</b></div></div></div></article>` : '';
+  return `<main class="page">
+    <div class="page-head"><div><h1>Auftragsbörse</h1><p>Schwerere Aufträge bringen mehr Lohn. Fehlerfreie Arbeit bringt Bonus und Ruf, und guter Ruf erhöht jeden Lohn.</p></div>
+    <div class="right"><button class="btn" data-act="reroll">Andere Angebote</button></div></div>
+    <div class="offers">${offers}${teaser}</div></main>`;
+}
+
+function stepper(job) {
+  const order = ['cut', 'calc', 'total', 'order'], names = ['Zerlegen', 'Rechnen', 'Gesamt', 'Bestellen'], cur = order.indexOf(job.phase);
+  return `<div class="steps">${names.map((n, i) => `<span class="${i === cur ? 'on' : i < cur ? 'ok' : ''}">${n}</span>`).join('')}</div>`;
+}
+function keypad(unitTxt, comma, ok = 'Prüfen') {
+  const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', comma ? ',' : '', '0', '⌫'];
+  return `<div class="display${S.fx.shake ? ' shake' : ''}" id="disp"><span class="dv">${S.input ? esc(S.input) : '<span class="ph">0</span>'}</span><span class="du">${unitTxt}</span></div>
+    <div class="keys">${keys.map(k => k ? `<button class="key" data-act="key" data-k="${k}">${k}</button>` : '<span></span>').join('')}<button class="key ok" data-act="enter">${ok}</button></div>`;
+}
+const HINT_LBL = ['Ansatz zeigen · 5 €', 'Rechenweg zeigen · 10 €', 'Lösung zeigen · 25 €'];
+function hintBox(texts) { return texts.map((t, i) => `<div class="hint"><small>Tipp ${i + 1}</small>${esc(t)}</div>`).join(''); }
+
+function renderJob() {
+  const g = G(), job = g.job; let body = '', tip = '';
+  if (job.phase === 'cut') {
+    const st = cutState(job), can = st.complete.length > 0;
+    tip = S.cutStart != null ? 'Jetzt den zweiten Punkt antippen' : 'Tippe zwei Punkte an, um dazwischen zu schneiden';
+    body = `<p class="intro"><b>Schritt 1: Zerlegen.</b> Tippe zwei Punkte an, dazwischen schneidest du. Zerlege die Fläche in Teile, die du berechnen kannst.${job.holes.length ? ' Die dunklen Aussparungen schneidest du nicht aus, die ziehst du später ab.' : ''}</p>
+      ${job.decomps.some(d => !d.atoms.length) ? '<p class="intro">Du kannst die Form auch direkt berechnen, ohne zu schneiden.</p>' : ''}
+      <div class="row"><span class="chip">Schnitte: ${job.cutN}</span>${job.decomps.length > 1 ? '<span class="chip">Mehrere Wege möglich</span>' : ''}${job.guides ? '<span class="chip py">Schnittlinien sichtbar</span>' : ''}</div>
+      <div class="btnrow"><button class="btn" data-act="cut-reset" ${job.cut.length ? '' : 'disabled'}>Zurücksetzen</button>
+      ${job.guides ? '' : `<button class="btn" data-act="cut-hint">Schnitte zeigen · ${COSTS.cutHint} €</button>`}</div>
+      <button class="btn primary big" data-act="cut-done" ${can ? '' : 'disabled'}>Fertig geschnitten</button>`;
+  } else if (job.phase === 'calc') {
+    const parts = partsOf(job), p = parts[job.sel], st = job.ps[job.sel];
+    tip = 'Tippe eine Teilfläche an, um sie auszuwählen';
+    let card = `<div class="pc-head"><b>Teilfläche A${job.sel + 1}</b>${p.sign < 0 ? '<span class="chip neg">wird abgezogen</span>' : ''}</div>`;
+    if (st.done) card += `<div class="donebox">${kindIcon(p.kind)} ${KINDS[p.kind]}: ${nf2(st.val)} m²</div>`;
+    else if (!st.kind) card += `<p class="intro">Welche Form hat A${job.sel + 1}?</p><div class="kinds">${KIND_ORDER.map(k => `<button class="kchip" data-act="kind" data-k="${k}">${kindIcon(k)}${KINDS[k]}</button>`).join('')}</div>
+        <button class="hintbtn" data-act="hint">Form verraten · 5 €</button>`;
+    else {
+      const hs = [p.h1, p.h2].slice(0, Math.min(st.hint, 2));
+      card += `<div class="formula"><span>${KINDS[p.kind]}</span><code>${FORM[p.kind]}</code></div>${hintBox(hs)}
+        ${keypad('m²', true)}
+        <button class="hintbtn ${st.err >= 2 ? 'pulse' : ''}" data-act="hint">${HINT_LBL[st.hint]}</button>
+        <p class="note">Rechne auf deinem Blatt, tippe nur das Ergebnis ein. Runde auf zwei Nachkommastellen, π ≈ 3,14.</p>`;
+    }
+    body = `<div class="pchips">${parts.map((q, i) => `<button class="pchip ${i === job.sel ? 'on' : ''} ${job.ps[i].done ? 'ok' : ''} ${q.sign < 0 ? 'neg' : ''}" data-act="sel" data-i="${i}"><span class="dot" style="background:${i < parts.length - job.holes.length ? COLORS[i % COLORS.length] : '#0c2b4b'}"></span>A${i + 1}</button>`).join('')}</div>
+      <div class="pcard">${card}</div>`;
+  } else if (job.phase === 'total') {
+    const parts = partsOf(job);
+    const hs = [];
+    if (job.tot.hint >= 1) hs.push('Addiere alle Teilflächen. Aussparungen (rot markiert) ziehst du ab.');
+    if (job.tot.hint >= 2) hs.push('A = ' + totalExpr(job) + ' = ?');
+    body = `<p class="intro"><b>Schritt 3: Gesamtfläche.</b> Wie groß ist die Fläche, die bearbeitet wird?</p>
+      <div class="sumlist">${parts.map((p, i) => `<div class="${p.sign < 0 ? 'neg' : ''}"><span>A${i + 1} ${KINDS[p.kind]}</span><b>${p.sign < 0 ? '− ' : ''}${nf2(job.ps[i].val)} m²</b></div>`).join('')}</div>
+      ${hintBox(hs)}${keypad('m²', true)}
+      ${job.tot.hint < 3 ? `<button class="hintbtn ${job.tot.err >= 2 ? 'pulse' : ''}" data-act="thint">${HINT_LBL[job.tot.hint]}</button>` : ''}`;
+  } else if (job.phase === 'order') {
+    const M = MAT[job.mat], A = job.tot.val, hs = [];
+    if (job.ord.hint >= 1) hs.push(`Rechne zuerst ${M.extra} % ${M.extraName} dazu: ${nf2(A)} m² · ${nf(1 + M.extra / 100)} = ${nf2(A * (1 + M.extra / 100))} m².`);
+    if (job.ord.hint >= 2) hs.push(`${nf2(A * (1 + M.extra / 100))} : ${nf(M.cover)} = ${nf(A * (1 + M.extra / 100) / M.cover, 3)}. Es gibt nur ganze ${M.units}, also aufrunden.`);
+    body = `<p class="intro"><b>Schritt 4: Material bestellen.</b> Fläche: <b>${nf2(A)} m²</b></p>
+      <div class="matcard"><b>${M.name}</b><span>1 ${M.unit} reicht für ${nf(M.cover)} m² und kostet ${eur(M.price)}.</span><span>Plane ${M.extra} % ${M.extraName} ein. Es gibt nur ganze ${M.units}.</span></div>
+      <p class="note">Zu wenig bestellt: Nachlieferung kostet ${g.up.wagen ? '0 € (Lieferwagen)' : COSTS.refill + ' €'}. Zu viel bestellt: ${g.up.lager ? '80 % zurück (Lager)' : 'Restposten bezahlst du selbst'}.</p>
+      ${hintBox(hs)}${keypad(M.units, false, 'Bestellen')}
+      ${job.ord.hint < 2 ? `<button class="hintbtn" data-act="ohint">${HINT_LBL[job.ord.hint]}</button>` : ''}`;
+  }
+  return `<main class="job">
+    <section class="fig" id="fig"><div class="figwrap${S.fx.shakeFig ? ' shake' : ''}" style="position:absolute;inset:0">${figSVG(job)}</div>
+      <div class="fig-tip">${tip}</div><div class="fig-note">Maße in Metern · Zeichnung maßstabsgetreu, Gitter nur zur Orientierung</div></section>
+    <aside class="panel">
+      <div class="p-head"><small>${esc(job.cust)} · Stufe ${job.tier} · Lohn ${eur(laborOf(job, g))}</small><h2>${esc(job.title)}</h2>${job.phase === 'cut' ? `<p class="story">${esc(job.story)}</p>` : ''}${stepper(job)}</div>
+      <div class="p-body">${body}</div>
+      <div class="p-foot"><button class="link danger" data-act="abort">Auftrag abbrechen (−${COSTS.abort} €)</button><span class="muted small">Kosten bisher: ${eur(job.costs)}</span></div>
+    </aside></main>`;
+}
+
+function renderShop() {
+  const g = G();
+  return `<main class="page"><div class="page-head"><div><h1>Investieren</h1><p>Investitionen zählen zu 70 % zum Firmenwert. Lohnt sich das noch, bevor die Zeit abläuft?</p></div></div>
+    <div class="ups">${Object.entries(UP).map(([id, u]) => `<article class="up ${g.up[id] ? 'owned' : ''}"><div class="up-ic"><svg viewBox="0 0 24 24">${u.icon}</svg></div><h3>${u.name}</h3><p>${u.desc}</p>
+      <div class="up-foot"><b>${eur(u.price)}</b>${g.up[id] ? '<span class="chip ok">gekauft</span>' : `<button class="btn primary" data-act="buy" data-id="${id}" ${g.cash < u.price ? 'disabled' : ''}>Kaufen</button>`}</div></article>`).join('')}</div>
+    <div class="row"><button class="btn dark" data-act="${g.job ? 'tojob' : 'board'}">${g.job ? 'Zurück zum Auftrag' : 'Zur Auftragsbörse'}</button>
+    ${S.mode === 'practice' ? '<button class="link danger" data-act="reset-practice">Training neu starten</button>' : ''}</div></main>`;
+}
+
+function lbRows(players, opt = {}) {
+  if (!players || !players.length) return '<p class="muted">Noch niemand da.</p>';
+  return `<div class="lb">${players.slice(0, opt.max || 999).map((p, i) => `<div class="lb-row r${i + 1} ${opt.me === p.id ? 'me' : ''} ${opt.kick ? 't5' : ''}">
+    <span class="rk">${i + 1}</span><span class="nm">${esc(p.name)}</span><span class="jb">${p.jobs} Auftr.<br>${starRow(Number(p.stars), 12, '#ddd5c3')}</span><span class="vl">${eur(p.value)}</span>
+    ${opt.kick ? `<button class="kick ${S.kickConfirm === p.id ? 'confirm' : ''}" data-act="kick" data-id="${p.id}">${S.kickConfirm === p.id ? 'Entfernen?' : '✕'}</button>` : ''}</div>`).join('')}</div>`;
+}
+function renderWait() {
+  const ps = S.room ? S.room.players : [];
+  return `<div class="center"><div class="center-inner">
+    <p class="muted">Raum</p><div class="bigcode">${esc(S.round.code)}</div>
+    <h1 style="font-size:36px;margin:14px 0 6px">${esc(S.round.name)}</h1>
+    <p class="intro" style="font-size:18px">Du bist drin. Die Runde startet, sobald die Lehrkraft auf Start tippt.</p>
+    <div class="joined">${ps.map(p => `<span class="chip ${p.id === S.round.id ? 'ok' : ''}">${esc(p.name)}</span>`).join('')}</div>
+    <div class="row" style="justify-content:center"><button class="btn" data-act="rules">So funktioniert's</button><button class="link" data-act="leave">Raum verlassen</button></div>
+    ${S.offline ? '<p class="err">Verbindung unterbrochen, ich versuche es weiter.</p>' : ''}
+  </div></div>`;
+}
+function renderEnd() {
+  const g = G(), ps = S.room ? S.room.players : [], me = ps.findIndex(p => p.id === S.round.id);
+  return `<div class="center"><div class="center-inner">
+    <h1 style="font-size:64px;text-transform:uppercase">Feierabend!</h1>
+    ${g ? `<div class="final"><small>Dein Firmenwert</small><b>${eur(firmValue(g))}</b><span>${me >= 0 ? `Platz ${me + 1} von ${ps.length}` : ''} · ${g.done} Aufträge · ${g.clean} fehlerfrei</span></div>` : ''}
+    <div style="text-align:left;margin:10px 0 18px">${lbRows(ps, { me: S.round.id, max: 10 })}</div>
+    <p class="muted">Die nächste Runde startet automatisch, wenn die Lehrkraft sie beginnt.</p>
+    <button class="link" data-act="leave">Raum verlassen</button>
+  </div></div>`;
+}
+function renderTeacher() {
+  if (!S.teacher) return `<div class="start"><div class="start-inner">
+      <div class="brand">${LOGO}<h1 style="font-size:40px">Runde leiten</h1></div>
+      <div class="form">
+        <p class="intro">Du eröffnest einen Raum. Die Schüler treten mit dem Code bei und erfinden einen Firmennamen. Du startest die Runde, alle beginnen gleichzeitig mit ${START_CASH} €.</p>
+        <label>Spieldauer <select id="f-min">${[10, 15, 20, 25, 30, 35, 40, 45].map(x => `<option ${x === S.tMinutes ? 'selected' : ''} value="${x}">${x} Minuten</option>`).join('')}</select></label>
+        ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
+        <button class="btn primary big" data-act="t-create" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Eröffne …' : 'Raum eröffnen'}</button>
+      </div><div class="start-links"><button class="link" data-act="home">Zurück</button></div></div></div>`;
+  const st = S.room, status = st ? st.status : 'lobby', link = location.href.split('?')[0].split('#')[0] + '?raum=' + S.teacher.code;
+  const stLabel = { lobby: 'Warten auf Start', running: 'Runde ' + (st ? st.round : '') + ' läuft', ended: 'Runde beendet' }[status];
+  return `<main class="teacher">
+    <section class="tcard">
+      <h2>Raumcode</h2><div class="bigcode" style="text-align:center">${esc(S.teacher.code)}</div>
+      <div class="tlink">${esc(link)}</div>
+      <div class="tstatus" id="tstatus">${stLabel}${S.offline ? ' · Verbindung unterbrochen' : ''}</div>
+      <div class="ttimer" id="ttimer">${status === 'running' ? mmss(timeLeft()) : status === 'lobby' ? mmss(S.tMinutes * 60000) : '0:00'}</div>
+      ${status !== 'running' ? `<label class="row" style="justify-content:center;font-weight:650">Dauer <select id="f-min" class="btn">${[10, 15, 20, 25, 30, 35, 40, 45].map(x => `<option ${x === S.tMinutes ? 'selected' : ''} value="${x}">${x} Min.</option>`).join('')}</select></label>
+        <button class="btn primary big" data-act="t-start" ${S.busy ? 'disabled' : ''}>${status === 'lobby' ? 'Runde starten' : 'Neue Runde starten'}</button>` :
+      `<button class="btn dark big" data-act="t-stop" ${S.busy ? 'disabled' : ''}>Runde jetzt beenden</button>`}
+      <p class="note">Neue Runde: Alle Firmen starten wieder mit ${START_CASH} €. Mit ✕ entfernst du unpassende Firmennamen.</p>
+      <button class="link" data-act="t-leave">Raum schließen</button>
+    </section>
+    <section class="tcard"><h2>Rangliste · ${st ? st.players.length : 0} Firmen</h2>${lbRows(st ? st.players : [], { kick: true })}</section>
+  </main>`;
+}
+function renderTeacherStatus() { const el = $('#tstatus'); if (el && S.offline && !/unterbrochen/.test(el.textContent)) el.textContent += ' · Verbindung unterbrochen'; }
+
+function overlayHTML() {
+  if (S.overlay === 'rules') return `<div class="overlay" data-act="close"><div class="sheet rules" data-stop>
+    <h2>So funktioniert's</h2>
+    <p>Du führst einen Handwerksbetrieb. Kunden schicken dir Grundrisse. Du berechnest die Fläche und bestellst das Material.</p>
+    <h3>Ablauf eines Auftrags</h3>
+    <ul><li><b>Zerlegen:</b> Tippe zwei Punkte an, dazwischen schneidest du. Am Ende sollen nur Flächen übrig sein, die du kennst.</li>
+    <li><b>Rechnen:</b> Bestimme die Form jeder Teilfläche und berechne sie. Fehlende Längen holst du dir oft mit dem Satz des Pythagoras.</li>
+    <li><b>Gesamtfläche:</b> Teilflächen addieren, Aussparungen abziehen.</li>
+    <li><b>Bestellen:</b> Verschnitt dazurechnen, durch die Paketgröße teilen, aufrunden.</li></ul>
+    <h3>Geld</h3>
+    <ul><li>Der Kunde zahlt Lohn plus Material. Mehr Rechenschritte bringen mehr Lohn.</li>
+    <li>Falsches Ergebnis: −10 € Nacharbeit. Falsche Form oder Fehlschnitt: −5 €. Tipps kosten 5, 10 oder 25 €.</li>
+    <li>Zu wenig Material: Nachlieferung 60 €. Zu viel: Restposten.</li>
+    <li>Fehlerfrei: 20 % Bonus und ein halber Stern Ruf. Jeder Stern über 1 bringt 10 % mehr Lohn. Viele Fehler kosten Ruf.</li>
+    <li>Neue Stufen: Stufe 2 nach 2 Aufträgen, Stufe 3 nach 4, Meisteraufträge nach 7. Je mehr du schaffst, desto öfter kommen Kommazahlen. Die werden besser bezahlt.</li>
+    <li>Firmenwert = Konto plus 70 % deiner Investitionen. Danach richtet sich die Rangliste.</li></ul>
+    <h3>Rechnen</h3><p>Rechne auf deinem Blatt. Im Spiel tippst du nur die Ergebnisse ein. Runde auf zwei Nachkommastellen und rechne mit π ≈ 3,14. Wenn du mit Pythagoras eine Länge ausrechnest, runde sie auf zwei Nachkommastellen und rechne damit weiter.</p>
+    <button class="btn primary big" data-act="close">Los geht's</button></div></div>`;
+  if (S.overlay === 'lb') return `<div class="overlay" data-act="close"><div class="sheet" data-stop><h2>Rangliste</h2>${lbRows(S.room ? S.room.players : [], { me: S.round && S.round.id })}<p class="note" style="margin-top:10px">Wird alle paar Sekunden aktualisiert.</p><button class="btn big" data-act="close" style="margin-top:12px">Schließen</button></div></div>`;
+  if (S.overlay === 'settle' && S.settle) {
+    const z = S.settle;
+    const matTxt = z.short ? `Zu wenig bestellt: ${z.q} statt ${z.need} ${z.units}. ${z.wagen ? 'Mit dem Lieferwagen holst du den Rest selbst.' : 'Die Nachlieferung kostet extra.'}` : z.over ? `Zu viel bestellt: ${z.q} statt ${z.need} ${z.units}. ${z.lager ? 'Der Rest geht ins Lager.' : 'Der Restposten geht auf deine Kosten.'}` : `Genau richtig bestellt: ${z.q} ${z.units}.`;
+    const verdict = z.clean ? ['good', 'Fehlerfrei! Bonus kassiert und der Kunde empfiehlt dich weiter: +½ Stern Ruf, also mehr Lohn bei jedem Auftrag.'] : z.dr < 0 ? ['bad', `${z.solved ? 'Du hast dir Lösungen geben lassen' : z.err + ' Fehler'}: Der Kunde ist unzufrieden. −½ Stern Ruf.`] : ['warn', `${z.err} Fehler. Kein Bonus, der Ruf bleibt gleich.`];
+    return `<div class="overlay"><div class="sheet"><h2>Abrechnung</h2><p class="muted" style="margin:-6px 0 12px">${esc(z.title)}</p>
+      <div class="receipt">
+        <div class="plus"><span>Kunde zahlt (Lohn ${eur(z.labor)} + Material)</span><b>+${eur(z.income)}</b></div>
+        <div class="minus"><span>Material: ${Math.max(z.q, z.need)} ${z.units} · ${eur(z.price)}</span><b>−${eur(z.mat)}</b></div>
+        ${z.fee ? `<div class="minus"><span>Nachlieferung</span><b>−${eur(z.fee)}</b></div>` : ''}
+        ${z.refund ? `<div class="plus"><span>Restposten ins Lager</span><b>+${eur(z.refund)}</b></div>` : ''}
+        ${z.bonus ? `<div class="plus"><span>Bonus fehlerfreie Arbeit</span><b>+${eur(z.bonus)}</b></div>` : ''}
+        <div class="info"><span>Schon abgezogen: Fehler und Tipps</span><b>−${eur(z.costs)}</b></div>
+      </div>
+      <div class="profit"><span>Gewinn</span><b style="color:${z.profit >= 0 ? 'var(--green)' : 'var(--red)'}">${z.profit >= 0 ? '+' : ''}${eur(z.profit)}</b></div>
+      <div class="verdict ${z.short || z.over ? 'warn' : 'good'}">${matTxt}</div>
+      <div class="verdict ${verdict[0]}">${verdict[1]}</div>
+      ${z.unlocked.length ? `<div class="verdict good">Neu freigeschaltet: Aufträge der Stufe ${z.unlocked.join(' und ')}!</div>` : ''}
+      <button class="btn primary big" data-act="settle-ok" style="margin-top:8px">Zur Auftragsbörse</button></div></div>`;
+  }
+  return '';
+}
+
+function render() {
+  const app = $('#app'); let html = '';
+  const g = G();
+  if (S.screen === 'start') html = renderStart();
+  else if (S.screen === 'join') html = renderJoin();
+  else if (S.screen === 'teacher') html = renderTeacher();
+  else if (S.screen === 'wait') html = renderWait();
+  else if (S.screen === 'end') html = renderEnd();
+  else if (g) {
+    if (S.screen === 'job' && !g.job) S.screen = 'board';
+    html = header() + (S.screen === 'job' ? renderJob() : S.screen === 'shop' ? renderShop() : renderBoard());
+  } else { S.screen = 'start'; html = renderStart(); }
+  app.innerHTML = html + overlayHTML();
+  S.fx = {};
+  bindFig();
+}
+/* Live-Teile ohne komplettes Neuzeichnen (Eingaben bleiben erhalten) */
+function refreshLive() {
+  if (S.screen === 'wait' || S.screen === 'end') { render(); return; }
+  if (S.overlay === 'lb') { render(); return; }
+  if (S.mode === 'round' && ['board', 'shop', 'job'].includes(S.screen)) {
+    const g = G(); const bar = document.querySelector('.bar'); if (bar && g) { const tmp = document.createElement('div'); tmp.innerHTML = header(); bar.replaceWith(tmp.firstElementChild); }
+  }
+}
+
+/* ---------- Eingaben ---------- */
+function toSvg(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function nearSnap(p) { let best = -1, bd = 40; FIG.snaps.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = i; } }); return best; }
+function bindFig() {
+  const g = G(); if (S.screen !== 'job' || !g || !g.job || g.job.phase !== 'cut') return;
+  const svg = document.querySelector('#fig svg'); if (!svg) return;
+  const rubber = svg.querySelector('#rubber');
+  const mark = i => svg.querySelectorAll('.snap').forEach((c, k) => c.classList.toggle('on', k === i));
+  svg.addEventListener('pointerdown', e => {
+    ac(); const p = toSvg(svg, e), i = nearSnap(p);
+    if (i < 0) { if (S.cutStart != null) { S.cutStart = null; mark(-1); } return; }
+    if (S.cutStart != null && S.cutStart !== i) { const a = S.cutStart; S.cutStart = null; tryCut(a, i); save(); render(); return; }
+    S.cutStart = i; S.dragging = true; mark(i); SFX.tap();
+    try { svg.setPointerCapture(e.pointerId); } catch (er) { }
+    const q = FIG.snaps[i]; rubber.setAttribute('x1', q.x); rubber.setAttribute('y1', q.y); rubber.setAttribute('x2', q.x); rubber.setAttribute('y2', q.y); rubber.setAttribute('visibility', 'visible');
+    const tipEl = $('.fig-tip'); if (tipEl) tipEl.textContent = 'Jetzt den zweiten Punkt antippen oder hinziehen';
+  });
+  svg.addEventListener('pointermove', e => { if (!S.dragging) return; const p = toSvg(svg, e); rubber.setAttribute('x2', p.x); rubber.setAttribute('y2', p.y); });
+  const up = e => {
+    if (!S.dragging) return; S.dragging = false; rubber.setAttribute('visibility', 'hidden');
+    const i = nearSnap(toSvg(svg, e));
+    if (i >= 0 && i !== S.cutStart) { const a = S.cutStart; S.cutStart = null; tryCut(a, i); save(); render(); }
+  };
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', () => { S.dragging = false; rubber.setAttribute('visibility', 'hidden'); });
+}
+
+function pressKey(k) {
+  const job = G() && G().job; if (!job) return;
+  const comma = job.phase !== 'order';
+  if (k === '⌫') S.input = S.input.slice(0, -1);
+  else if (k === ',') { if (comma && !S.input.includes(',') && S.input.length < 8) S.input = (S.input || '0') + ','; }
+  else if (S.input.length < 9) { const ci = S.input.indexOf(','); if (ci >= 0 && S.input.length - ci > 3) return; S.input = S.input === '0' ? k : S.input + k; }
+  const d = $('#disp .dv'); if (d) d.innerHTML = S.input ? esc(S.input) : '<span class="ph">0</span>';
+}
+function enter() { const job = G().job; if (!job) return; if (job.phase === 'calc') submitPart(); else if (job.phase === 'total') submitTotal(); else if (job.phase === 'order') submitOrder(); }
+
+async function act(a, el) {
+  const g = G();
+  switch (a) {
+    case 'home': S.screen = 'start'; S.overlay = null; S.err = ''; break;
+    case 'rules': S.overlay = 'rules'; break;
+    case 'close': S.overlay = null; break;
+    case 'lb': S.overlay = 'lb'; break;
+    case 'sound': S.sound = !S.sound; store(LS.sound, S.sound); if (S.sound) SFX.ok(); break;
+    case 'go-practice': S.mode = 'practice'; if (!S.practice) { S.practice = newGame(); makeOffers(S.practice); } S.screen = S.practice.job ? 'job' : 'board'; if (!S.practice.offers.length) makeOffers(S.practice); break;
+    case 'go-join':
+      if (S.round && S.round.code) { S.mode = 'round'; S.screen = 'wait'; poll(); break; }
+      S.screen = 'join'; S.err = ''; S.form.code = S.form.code || new URLSearchParams(location.search).get('raum') || ''; break;
+    case 'firm-suggest': S.form.code = ($('#f-code') || {}).value || ''; S.form.name = R.pick(FIRMS); break;
+    case 'join': {
+      const code = ($('#f-code').value || '').trim().toUpperCase(), name = ($('#f-name').value || '').trim();
+      S.form.code = code; S.form.name = name;
+      if (!/^[A-Z0-9]{4}$/.test(code)) { S.err = 'Der Raumcode hat 4 Zeichen.'; break; }
+      if (name.length < 2) { S.err = 'Gib deiner Firma einen Namen (mindestens 2 Zeichen).'; break; }
+      S.busy = true; S.err = ''; render();
+      try { const r = await rpc('mb_join', { p_code: code, p_name: name }); S.round = { code: r.code, id: r.id, token: r.token, name: r.name, roundNo: null, game: null, joinedAt: Date.now() }; S.mode = 'round'; S.screen = 'wait'; save(); poll(); }
+      catch (e) { S.err = errText(e); }
+      S.busy = false; break;
+    }
+    case 'leave': if (!confirm('Raum wirklich verlassen? Dein Spielstand in dieser Runde geht verloren.')) return; leaveRound(); return;
+    case 'board': S.screen = 'board'; break;
+    case 'tojob': S.screen = 'job'; break;
+    case 'shop': S.screen = 'shop'; break;
+    case 'reroll': makeOffers(g); SFX.tap(); break;
+    case 'accept': {
+      const j = g.offers.find(o => o.id === el.dataset.id); if (!j) break;
+      g.job = j; g.offers = g.offers.filter(o => o !== j); S.screen = 'job'; S.input = ''; S.cutStart = null; SFX.tap();
+      if (j.decomps.every(d => !d.atoms.length) && j.decomps.length === 1) { finishCut(0); toast('Hier musst du nichts zerschneiden. Die Aussparungen ziehst du ab.'); }
+      break;
+    }
+    case 'abort': if (!confirm(`Auftrag abbrechen? Das kostet ${COSTS.abort} € Vertragsstrafe und einen halben Stern Ruf.`)) return;
+      pay(COSTS.abort); g.ruf = clamp(g.ruf - 0.5, 0, 5); g.job = null; makeOffers(g); S.screen = 'board'; SFX.bad(); break;
+    case 'cut-reset': g.job.cut = []; g.job.cutN = 0; S.cutStart = null; break;
+    case 'cut-hint': pay(COSTS.cutHint); g.job.guides = true; break;
+    case 'cut-done': { const st = cutState(g.job); if (st.complete.length) finishCut(st.complete[0]); break; }
+    case 'sel': g.job.sel = +el.dataset.i; S.input = ''; SFX.tap(); break;
+    case 'kind': chooseKind(el.dataset.k); return;
+    case 'hint': partHint(); return;
+    case 'thint': totalHint(); return;
+    case 'ohint': pay(COSTS.hints[g.job.ord.hint]); g.job.ord.hint++; break;
+    case 'key': SFX.tap(); pressKey(el.dataset.k); return;
+    case 'enter': enter(); return;
+    case 'settle-ok': S.overlay = null; S.settle = null; S.screen = 'board'; break;
+    case 'buy': { const id = el.dataset.id, u = UP[id]; if (g.up[id] || g.cash < u.price) break; g.cash -= u.price; g.up[id] = true; S.dirty = true; SFX.coin(); floatAt('−' + u.price + ' €', '#ff7b6b');
+      if (id === 'werbung' && g.offers.length < 4) { const used = new Set(g.offers.map(o => o.tpl)); const l = TPL.filter(t => tierOpen(g, t.tier) && !used.has(t.id)); if (l.length) g.offers.push(buildJob(R.pick(l), g.done)); }
+      toast(`${u.name} gekauft.`, 'good'); break; }
+    case 'reset-practice': if (!confirm('Training wirklich neu starten? Dein Spielstand geht verloren.')) return; S.practice = newGame(); makeOffers(S.practice); S.screen = 'board'; break;
+    case 'go-teacher': S.screen = 'teacher'; S.err = ''; S.mode = null; teacherPoll(); break;
+    case 't-create': {
+      const sel = $('#f-min'); if (sel) S.tMinutes = +sel.value; S.busy = true; S.err = ''; render();
+      try { const r = await rpc('mb_create_room', { p_minutes: S.tMinutes }); S.teacher = { code: r.code, token: r.token }; save(); await teacherPoll(); } catch (e) { S.err = errText(e); }
+      S.busy = false; break;
+    }
+    case 't-start': case 't-stop': {
+      const sel = $('#f-min'); if (sel) S.tMinutes = +sel.value;
+      if (a === 't-stop' && !confirm('Runde jetzt beenden?')) return;
+      S.busy = true; render();
+      try { const st = await rpc('mb_teacher', { p_code: S.teacher.code, p_token: S.teacher.token, p_action: a === 't-start' ? 'start' : 'stop', p_minutes: S.tMinutes }); syncClock(st); S.room = st; }
+      catch (e) { toast(errText(e), 'bad'); }
+      S.busy = false; break;
+    }
+    case 'kick': {
+      const id = el.dataset.id; if (S.kickConfirm !== id) { S.kickConfirm = id; setTimeout(() => { if (S.kickConfirm === id) { S.kickConfirm = null; render(); } }, 4000); break; }
+      S.kickConfirm = null;
+      try { const st = await rpc('mb_teacher', { p_code: S.teacher.code, p_token: S.teacher.token, p_action: 'kick', p_player: id }); S.room = st; } catch (e) { toast(errText(e), 'bad'); }
+      break;
+    }
+    case 't-leave': if (!confirm('Raum schließen? Der Code funktioniert danach auf diesem Gerät nicht mehr für die Steuerung.')) return; S.teacher = null; S.room = null; save(); break;
+    default: return;
+  }
+  save(); render();
+}
+document.addEventListener('click', e => {
+  const part = e.target.closest('[data-part]');
+  if (part && G() && G().job && G().job.phase !== 'cut' && S.screen === 'job') { G().job.sel = +part.dataset.part; S.input = ''; SFX.tap(); render(); return; }
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (el.classList.contains('overlay') && e.target.closest('[data-stop]')) return;
+  if (el.disabled) return;
+  ac(); act(el.dataset.act, el);
+});
+document.addEventListener('change', e => { if (e.target.id === 'f-min') { S.tMinutes = +e.target.value; tick(); } });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && S.screen === 'join') act('join'); return; }
+  if (S.overlay) { if (e.key === 'Escape' && S.overlay !== 'settle') { S.overlay = null; render(); } else if (e.key === 'Enter' && S.overlay === 'settle') act('settle-ok'); return; }
+  const g = G(); if (S.screen !== 'job' || !g || !g.job || g.job.phase === 'cut') return;
+  if (/^[0-9]$/.test(e.key)) pressKey(e.key);
+  else if (e.key === ',' || e.key === '.') pressKey(',');
+  else if (e.key === 'Backspace') pressKey('⌫');
+  else if (e.key === 'Enter') enter();
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+/* ---------- Start ---------- */
+(function init() {
+  const qs = new URLSearchParams(location.search);
+  if (S.round && S.round.code) { S.mode = 'round'; S.screen = 'wait'; poll(); }
+  else if (qs.get('raum')) { S.screen = 'join'; S.form.code = qs.get('raum').toUpperCase(); }
+  render();
+})();
+window.MB = { S, G, TPL, buildJob, partsOf, totalTarget, cutState, atomize, MAT, packs, render, act };
+</script>
+</body>
+</html>
