@@ -794,7 +794,7 @@ async function rpc(fn, args) {
   if (!r.ok) { const msg = data && data.message ? data.message : 'http'; const err = new Error(msg); err.code = msg; throw err; }
   return data;
 }
-const ERR = { room_not_found: 'Diesen Raum gibt es nicht. Prüfe den Code.', name_taken: 'Diesen Firmennamen gibt es in der Runde schon. Nimm einen anderen.', bad_name: 'Der Firmenname braucht 2 bis 24 Zeichen.', room_full: 'Der Raum ist voll.', offline: 'Keine Verbindung zum Server. Ist das WLAN an?', not_allowed: 'Keine Berechtigung für diesen Raum.' };
+const ERR = { room_not_found: 'Diesen Raum gibt es nicht. Prüfe den Code.', name_taken: 'Diesen Firmennamen gibt es in der Runde schon. Nimm einen anderen.', bad_name: 'Der Firmenname braucht 2 bis 24 Zeichen.', room_full: 'Der Raum ist voll.', offline: 'Keine Verbindung zum Server. Ist das WLAN an?', not_allowed: 'Keine Berechtigung für diesen Raum.', bad_pin: 'Die Lehrer-PIN stimmt nicht.', locked: 'Zu viele falsche Versuche. Warte 10 Minuten.' };
 const errText = e => ERR[e.code] || ('Fehler: ' + (e.code || e.message));
 
 function syncClock(st) { if (st && st.now) S.offset = Date.parse(st.now) - Date.now(); }
@@ -1084,7 +1084,7 @@ function renderStart() {
       <button class="bigcard main" data-act="go-join"><h2>${hasRound ? 'Zurück zur Runde' : 'Klassenrunde'}</h2><p>${hasRound ? `Raum ${esc(S.round.code)}, Firma ${esc(S.round.name)}` : 'Mit dem Raumcode beitreten. Alle starten gleichzeitig, die Rangliste läuft live.'}</p><span class="tagline">${hasRound ? 'Weiterspielen' : 'Raumcode eingeben'}</span></button>
       <button class="bigcard" data-act="go-practice"><h2>Training</h2><p>Ohne Zeitlimit und ohne Rangliste. Der Spielstand bleibt auf diesem Gerät.</p><span class="tagline" style="color:var(--ink)">${S.practice ? 'Weiterspielen' : 'Neue Firma gründen'}</span></button>
     </div>
-    <div class="start-links"><button class="link" data-act="rules">So funktioniert's</button><button class="link" data-act="go-teacher">Lehrkraft: Runde leiten</button></div>
+    <div class="start-links"><button class="link" data-act="rules">So funktioniert's</button></div>
   </div></div>`;
 }
 function renderJoin() {
@@ -1230,10 +1230,11 @@ function renderTeacher() {
       <div class="brand">${LOGO}<h1 style="font-size:40px">Runde leiten</h1></div>
       <div class="form">
         <p class="intro">Du eröffnest einen Raum. Die Schüler treten mit dem Code bei und erfinden einen Firmennamen. Du startest die Runde, alle beginnen gleichzeitig mit ${START_CASH} €.</p>
-        <label>Spieldauer <select id="f-min">${[10, 15, 20, 25, 30, 35, 40, 45].map(x => `<option ${x === S.tMinutes ? 'selected' : ''} value="${x}">${x} Minuten</option>`).join('')}</select></label>
+        <label>Spieldauer <select id="f-min">${[10, 15, 20, 25, 30, 35, 40, 45, 60, 75, 90].map(x => `<option ${x === S.tMinutes ? 'selected' : ''} value="${x}">${x} Minuten</option>`).join('')}</select></label>
+        <label>Lehrer-PIN <input id="f-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN"></label>
         ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
         <button class="btn primary big" data-act="t-create" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Eröffne …' : 'Raum eröffnen'}</button>
-      </div><div class="start-links"><button class="link" data-act="home">Zurück</button></div></div></div>`;
+      </div><div class="start-links"><button class="link" data-act="t-exit">Zur Schüleransicht</button></div></div></div>`;
   const st = S.room, status = st ? st.status : 'lobby', link = location.href.split('?')[0].split('#')[0] + '?raum=' + S.teacher.code;
   const stLabel = { lobby: 'Warten auf Start', running: 'Runde ' + (st ? st.round : '') + ' läuft', ended: 'Runde beendet' }[status];
   return `<main class="teacher">
@@ -1242,7 +1243,7 @@ function renderTeacher() {
       <div class="tlink">${esc(link)}</div>
       <div class="tstatus" id="tstatus">${stLabel}${S.offline ? ' · Verbindung unterbrochen' : ''}</div>
       <div class="ttimer" id="ttimer">${status === 'running' ? mmss(timeLeft()) : status === 'lobby' ? mmss(S.tMinutes * 60000) : '0:00'}</div>
-      ${status !== 'running' ? `<label class="row" style="justify-content:center;font-weight:650">Dauer <select id="f-min" class="btn">${[10, 15, 20, 25, 30, 35, 40, 45].map(x => `<option ${x === S.tMinutes ? 'selected' : ''} value="${x}">${x} Min.</option>`).join('')}</select></label>
+      ${status !== 'running' ? `<label class="row" style="justify-content:center;font-weight:650">Dauer <select id="f-min" class="btn">${[10, 15, 20, 25, 30, 35, 40, 45, 60, 75, 90].map(x => `<option ${x === S.tMinutes ? 'selected' : ''} value="${x}">${x} Min.</option>`).join('')}</select></label>
         <button class="btn primary big" data-act="t-start" ${S.busy ? 'disabled' : ''}>${status === 'lobby' ? 'Runde starten' : 'Neue Runde starten'}</button>` :
       `<button class="btn dark big" data-act="t-stop" ${S.busy ? 'disabled' : ''}>Runde jetzt beenden</button>`}
       <p class="note">Neue Runde: Alle Firmen starten wieder mit ${START_CASH} €. Mit ✕ entfernst du unpassende Firmennamen.</p>
@@ -1407,9 +1408,12 @@ async function act(a, el) {
       toast(`${u.name} gekauft.`, 'good'); break; }
     case 'reset-practice': if (!confirm('Training wirklich neu starten? Dein Spielstand geht verloren.')) return; S.practice = newGame(); makeOffers(S.practice); S.screen = 'board'; break;
     case 'go-teacher': S.screen = 'teacher'; S.err = ''; S.mode = null; teacherPoll(); break;
+    case 't-exit': history.replaceState(null, '', location.pathname); S.screen = 'start'; S.err = ''; break;
     case 't-create': {
-      const sel = $('#f-min'); if (sel) S.tMinutes = +sel.value; S.busy = true; S.err = ''; render();
-      try { const r = await rpc('mb_create_room', { p_minutes: S.tMinutes }); S.teacher = { code: r.code, token: r.token }; save(); await teacherPoll(); } catch (e) { S.err = errText(e); }
+      const sel = $('#f-min'); if (sel) S.tMinutes = +sel.value; const pin = ($('#f-pin') || {}).value || '';
+      if (!pin) { S.err = 'Bitte die Lehrer-PIN eingeben.'; break; }
+      S.busy = true; S.err = ''; render();
+      try { const r = await rpc('mb_create_room', { p_minutes: S.tMinutes, p_pin: pin }); if (r && r.error) { const er = new Error(r.error); er.code = r.error; throw er; } S.teacher = { code: r.code, token: r.token }; save(); await teacherPoll(); } catch (e) { S.err = errText(e); }
       S.busy = false; break;
     }
     case 't-start': case 't-stop': {
@@ -1456,7 +1460,8 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 /* ---------- Start ---------- */
 (function init() {
   const qs = new URLSearchParams(location.search);
-  if (S.round && S.round.code) { S.mode = 'round'; S.screen = 'wait'; poll(); }
+  if (qs.has('lehrer')) { S.screen = 'teacher'; S.mode = null; teacherPoll(); }
+  else if (S.round && S.round.code) { S.mode = 'round'; S.screen = 'wait'; poll(); }
   else if (qs.get('raum')) { S.screen = 'join'; S.form.code = qs.get('raum').toUpperCase(); }
   render();
 })();
