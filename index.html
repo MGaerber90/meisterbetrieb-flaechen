@@ -208,6 +208,7 @@ h1,h2,h3{font-family:var(--fh);font-weight:800;letter-spacing:.01em;margin:0;lin
 .howto{margin:6px 0 0;padding-left:20px;color:var(--ink);font-size:14.5px;line-height:1.5;font-weight:600}
 .isteps{padding-left:22px;margin:10px 0}.isteps li{margin:6px 0;line-height:1.45;color:var(--ink2)}
 .example{background:#f4efe3;border-radius:12px;padding:12px 14px;line-height:1.5;color:var(--ink2);margin:8px 0}
+.example.rule{background:#fff1c2;border:1.5px solid #f1dc94;color:#4d3a00}
 .example small{display:block;font-weight:800;color:var(--ink);text-transform:uppercase;font-size:11.5px;letter-spacing:.08em;margin-bottom:4px}
 .example .calc{display:block;font-family:var(--fh);font-weight:700;font-size:18px;color:var(--ink);margin:3px 0 3px 10px}
 .example .calc:first-of-type{margin-top:8px}.example .calc:last-of-type{margin-bottom:8px}
@@ -1504,7 +1505,8 @@ function renderJob() {
     body = `<p class="intro"><b>Schritt 3: Gesamtfläche.</b> Wie groß ist die Fläche, die bearbeitet wird?</p>
       <div class="sumlist">${parts.map((p, i) => `<div class="${p.sign < 0 ? 'neg' : ''}"><span>A${i + 1} ${KINDS[p.kind]}</span><b>${p.sign < 0 ? '− ' : ''}${nf2(job.ps[i].val)} m²</b></div>`).join('')}</div>
       ${hintBox(hs)}${keypad('m²', true)}
-      ${job.tot.hint < 3 ? `<button class="hintbtn ${job.tot.err >= 2 ? 'pulse' : ''}" data-act="thint">${HINT_LBL[job.tot.hint]}</button>` : ''}`;
+      ${job.tot.hint < 3 ? `<button class="hintbtn ${job.tot.err >= 2 ? 'pulse' : ''}" data-act="thint">${HINT_LBL[job.tot.hint]}</button>` : ''}
+      <p class="note">Runde auf zwei Nachkommastellen.</p>`;
   } else if (job.phase === 'extra') {
     const x = job.extra;
     body = `<p class="intro"><b>Schritt 4: Sonderwunsch.</b> Deine Gesamtfläche: <b>${nf2(job.tot.val)} m²</b></p>
@@ -1627,6 +1629,11 @@ function introHTML() {
       <li><b>Gesamtfläche.</b> Alle Teilflächen zusammenzählen.</li>
       <li><b>Material bestellen.</b> Material gibt es nur in ganzen Eimern, Paketen oder Rollen.</li>
     </ol>
+    <div class="example rule"><small>Wichtig: Runden</small>
+      Runde jedes Ergebnis auf <b>2 Stellen nach dem Komma</b>. Das gilt auch für Längen, die du mit dem Satz des Pythagoras ausrechnest. Mit diesem gerundeten Wert rechnest du weiter.
+      <span class="calc">12,3456 m² → 12,35 m²</span>
+      <span class="calc">7,0 m² → 7 oder 7,00</span>
+      Bei Kreisen rechnest du mit <b>π ≈ 3,14</b>.</div>
     <div class="example"><small>Beispiel: Material bestellen</small>
       Eine Wand hat <b>30 m²</b>. Ein Eimer Farbe reicht für <b>12 m²</b>.
       <span class="calc">30 m² : 12 m² = 2,5</span>
