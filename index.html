@@ -201,6 +201,8 @@ h1,h2,h3{font-family:var(--fh);font-weight:800;letter-spacing:.01em;margin:0;lin
 .badge.neg circle{fill:#ffe1dc;stroke:var(--red)}
 .badge.neg text{fill:var(--red)}
 .badge.ok circle{fill:#dff3e7;stroke:var(--green)}
+.leader{stroke:#fff;stroke-width:2;stroke-dasharray:5 4;pointer-events:none}
+.leaddot{fill:#fff;pointer-events:none}
 .guide{stroke:rgba(255,255,255,.75);stroke-width:2.5;stroke-dasharray:3 8;stroke-linecap:round}
 .cutline{stroke:#ffd75e;stroke-width:5;stroke-dasharray:12 8;stroke-linecap:round;animation:dash .6s linear}
 @keyframes dash{from{stroke-dashoffset:60}}
@@ -319,6 +321,7 @@ const START_CASH = 500;
 const TIER_JOBS = { 1: 0, 2: 2, 3: 4, 4: 7 };
 const TIER_MULT = { 1: 1, 2: 1.25, 3: 1.5, 4: 1.8 };
 const TIER_BONUS = { 1: 0, 2: 20, 3: 50, 4: 150 };
+const PY_BONUS = 70;
 const COSTS = { wrong: 10, kind: 5, miscut: 5, abort: 40, refill: 60, cutHint: 10, hints: [5, 10, 25] };
 const COLORS = ['#f4c542', '#58c4b0', '#f2876a', '#a68ae6', '#86c95f', '#69aef0', '#f29ac0'];
 
@@ -697,11 +700,13 @@ function buildJob(tpl, done = 0, forceDec) {
   const pyCount = new Set(job.decomps[0].parts.concat(job.holes).filter(p => p.py).map(p => p.py.c + '|' + p.py.k)).size;
   job.py = pyCount > 0;
   job.steps = minParts + 2 * pyCount + 2;
-  job.laborBase = round5((25 + TIER_BONUS[tpl.tier] + job.steps * 20 * TIER_MULT[tpl.tier]) * (job.dec ? 1.25 : 1));
+  /* Pythagoras ist deutlich mehr Arbeit als eine reine Flächenformel: eigener Zuschlag je Rechnung */
+  job.pyBonus = pyCount * PY_BONUS * TIER_MULT[tpl.tier];
+  job.laborBase = round5((25 + TIER_BONUS[tpl.tier] + job.steps * 20 * TIER_MULT[tpl.tier] + job.pyBonus) * (job.dec ? 1.25 : 1));
   job.area = job.decomps[0].parts.reduce((a, p) => a + p.area, 0) - job.holes.reduce((a, p) => a + p.area, 0);
   job.need = packs(job.area, MAT[job.mat]);
   const tags = new Set(); job.decomps[0].parts.concat(job.holes).forEach(p => tags.add(TAGS[p.kind]));
-  job.tags = [...tags]; if (job.py) job.tags.push(pyCount > 1 ? '2× Pythagoras' : 'Pythagoras'); if (job.dec) job.tags.push('Kommazahlen'); if (job.holes.length) job.tags.push('Aussparung'); if (job.decomps.length > 1) job.tags.push('Mehrere Wege');
+  job.tags = [...tags]; if (job.py) job.tags.push((pyCount > 1 ? pyCount + '× ' : '') + 'Pythagoras-Zuschlag'); if (job.dec) job.tags.push('Kommazahlen'); if (job.holes.length) job.tags.push('Aussparung'); if (job.decomps.length > 1) job.tags.push('Mehrere Wege');
   Object.assign(job, { phase: 'cut', cut: [], cutN: 0, dIdx: -1, ps: [], sel: 0, tot: { done: false, val: null, hint: 0, err: 0 }, ord: { hint: 0, qty: null }, err: 0, costs: 0, solved: 0, mis: 0, guides: tpl.tier === 1 });
   return job;
 }
@@ -875,13 +880,21 @@ function figSVG(job, opt = {}) {
   }
   if (thumb) return s + '</svg>';
   FIG = { T, center, snaps: job.snaps.map(p => T(p)) };
+  PILLS = [];
   s += '<g>' + job.dims.map(d => dimSVG(d, T, center)).join('') + '</g>';
+  const dimBoxes = PILLS; PILLS = null;
   if (calc) {
     const all = partsOf(job);
+    const items = all.map((p, i) => {
+      const st = job.ps[i];
+      return { poly: p.pts.map(T), c: T(centroid(p.pts)), area: Math.abs(p.area), pillText: st.done ? (p.sign < 0 ? '− ' : '') + nf2(st.val) + ' m²' : null };
+    });
+    const spots = placeBadges(items, items.filter((_, i) => holes.includes(all[i])).map(it => it.poly), dimBoxes, VW, VH);
     s += '<g>' + all.map((p, i) => {
-      const c = T(centroid(p.pts)), st = job.ps[i], neg = p.sign < 0;
-      let b = `<g class="badge${neg ? ' neg' : ''}${st.done ? ' ok' : ''}" data-part="${i}" style="cursor:pointer"><circle cx="${c.x}" cy="${c.y}" r="21"/><text x="${c.x}" y="${c.y + 6}">A${i + 1}</text></g>`;
-      if (st.done) b += pill(c.x, c.y + 40, (neg ? '− ' : '') + nf2(st.val) + ' m²', 'ok');
+      const { x, y, lead } = spots[i], st = job.ps[i], neg = p.sign < 0;
+      let b = lead ? `<line x1="${lead.x.toFixed(1)}" y1="${lead.y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="leader"/><circle cx="${lead.x.toFixed(1)}" cy="${lead.y.toFixed(1)}" r="4" class="leaddot"/>` : '';
+      b += `<g class="badge${neg ? ' neg' : ''}${st.done ? ' ok' : ''}" data-part="${i}" style="cursor:pointer"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="21"/><text x="${x.toFixed(1)}" y="${(y + 6).toFixed(1)}">A${i + 1}</text></g>`;
+      if (st.done) b += pill(x, y + 40, spots[i].pillText, 'ok');
       return b;
     }).join('') + '</g>';
   } else {
@@ -892,7 +905,80 @@ function figSVG(job, opt = {}) {
   }
   return s + '</svg>';
 }
-function pill(x, y, text, cls = '') { const w = text.length * 9.6 + 20; return `<g class="pill ${cls}"><rect x="${(x - w / 2).toFixed(1)}" y="${(y - 15).toFixed(1)}" width="${w.toFixed(1)}" height="30" rx="15"/><text x="${x.toFixed(1)}" y="${(y + 6).toFixed(1)}">${esc(text)}</text></g>`; }
+/* Beschriftungen der Maße werden gesammelt, damit die Flächenmarken ihnen ausweichen können */
+let PILLS = null;
+const pillW = text => text.length * 9.6 + 20;
+function inPoly(p, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+const boxHit = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+/* Marke A1, A2 … plus ggf. Ergebnis-Pille darunter */
+function badgeBoxes(x, y, pillText) {
+  const out = [{ x0: x - 25, y0: y - 25, x1: x + 25, y1: y + 25 }];
+  if (pillText) { const w = pillW(pillText) / 2 + 4; out.push({ x0: x - w, y0: y + 21, x1: x + w, y1: y + 59 }); }
+  return out;
+}
+/* Sucht für jede Teilfläche einen Platz, der keine Maße und keine andere Marke verdeckt.
+   Kleine Flächen zuerst, sie haben am wenigsten Platz. Passt nichts in die Fläche,
+   wandert die Marke nach außen und bekommt eine Hinweislinie. */
+function placeBadges(items, holePolys, fixed, VW, VH) {
+  const taken = fixed.slice(), out = new Array(items.length);
+  const order = items.map((_, i) => i).sort((a, b) => items[a].area - items[b].area);
+  const rings = [0]; for (let r = 10; r <= 260; r += 10) rings.push(r);
+  const solids = items.filter(it => !holePolys.includes(it.poly)).map(it => it.poly);
+  const inFig = (x, y) => solids.some(p => inPoly({ x, y }, p)) && !holePolys.some(h => inPoly({ x, y }, h));
+  const probe = (x, y, f) => [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]].every(([dx, dy]) => f(x + dx, y + dy));
+  order.forEach(i => {
+    const it = items[i], isHole = holePolys.includes(it.poly);
+    const others = holePolys.filter(h => h !== it.poly);
+    const inside = (x, y) => inPoly({ x, y }, it.poly) && !others.some(h => inPoly({ x, y }, h));
+    /* Ankerpunkt einer Hinweislinie: nächster Randpunkt der Fläche, leicht nach innen versetzt */
+    const anchor = (x, y) => {
+      let b = null;
+      for (let k = 0; k < it.poly.length; k++) {
+        const p = it.poly[k], q = it.poly[(k + 1) % it.poly.length], dx = q.x - p.x, dy = q.y - p.y, l2 = dx * dx + dy * dy || 1;
+        const t = clamp(((x - p.x) * dx + (y - p.y) * dy) / l2, 0.15, 0.85), c = { x: p.x + t * dx, y: p.y + t * dy }, d = Math.hypot(c.x - x, c.y - y);
+        if (!b || d < b.d) b = { x: c.x, y: c.y, d };
+      }
+      const v = unit({ x: it.c.x - b.x, y: it.c.y - b.y });
+      return { x: b.x + v.x * 7, y: b.y + v.y * 7 };
+    };
+    const lineHit = (a, x, y) => { let n = 0; for (let s = 0.12; s < 0.9; s += 0.08) { const px = a.x + (x - a.x) * s, py = a.y + (y - a.y) * s; if (taken.some(q => px > q.x0 && px < q.x1 && py > q.y0 && py < q.y1)) n++; } return n; };
+    let best = null;
+    for (const r of rings) {
+      const n = r === 0 ? 1 : Math.max(8, Math.round(r / 6));
+      for (let k = 0; k < n; k++) {
+        const t = k / n * 2 * Math.PI, x = it.c.x + r * Math.cos(t), y = it.c.y + r * Math.sin(t);
+        const bx = badgeBoxes(x, y, it.pillText);
+        if (bx.some(b => b.x0 < 2 || b.y0 < 2 || b.x1 > VW - 2 || b.y1 > VH - 2)) continue;
+        const hit = bx.reduce((a, b) => a + taken.reduce((s, q) => s + boxHit(b, q), 0), 0);
+        const ins = probe(x, y, inside);
+        /* Rangfolge: frei und in der eigenen Fläche, dann frei daneben, dann möglichst wenig Überdeckung.
+           Daneben heißt: Aussparungen bekommen ihre Marke in die umgebende Fläche, Teilflächen nach außen. */
+        let score = (hit > 0 ? 1e6 + hit * 10 : 0) + r, a = null;
+        if (!ins) {
+          const clean = isHole ? probe(x, y, inFig) : probe(x, y, (px, py) => !solids.some(p => inPoly({ x: px, y: py }, p)));
+          a = anchor(x, y);
+          score += 5e5 + (clean ? 0 : 2e5) + lineHit(a, x, y) * 3e4;
+        }
+        if (!best || score < best.score) best = { x, y, score, ins, a };
+      }
+      if (best && best.score < 5e5) break;
+    }
+    if (!best) best = { x: it.c.x, y: it.c.y, ins: true };
+    const spot = { x: best.x, y: best.y, pillText: it.pillText, lead: null };
+    if (!best.ins && Math.hypot(spot.x - best.a.x, spot.y - best.a.y) > 26) spot.lead = best.a;
+    badgeBoxes(spot.x, spot.y, spot.pillText).forEach(b => taken.push(b));
+    out[i] = spot;
+  });
+  return out;
+}
+function pill(x, y, text, cls = '') { const w = pillW(text); if (PILLS) PILLS.push({ x0: x - w / 2 - 3, y0: y - 18, x1: x + w / 2 + 3, y1: y + 18 }); return `<g class="pill ${cls}"><rect x="${(x - w / 2).toFixed(1)}" y="${(y - 15).toFixed(1)}" width="${w.toFixed(1)}" height="30" rx="15"/><text x="${x.toFixed(1)}" y="${(y + 6).toFixed(1)}">${esc(text)}</text></g>`; }
 function unit(v) { const l = Math.hypot(v.x, v.y) || 1; return { x: v.x / l, y: v.y / l }; }
 function outward(A, B, center) {
   const u = unit({ x: B.x - A.x, y: B.y - A.y }); let n = { x: -u.y, y: u.x };
@@ -919,7 +1005,12 @@ function dimSVG(d, T, center) {
   }
   if (d.t === 'lbl') { const A = T(d.a), B = T(d.b), { n } = outward(A, B, center); return pill((A.x + B.x) / 2 + n.x * 24, (A.y + B.y) / 2 + n.y * 24, d.text); }
   if (d.t === 'ra') { const A = T(d.a), u = unit({ x: T(d.b).x - A.x, y: T(d.b).y - A.y }), v = unit({ x: T(d.c).x - A.x, y: T(d.c).y - A.y }), z = 16; return `<path d="M${A.x + u.x * z} ${A.y + u.y * z}L${A.x + u.x * z + v.x * z} ${A.y + u.y * z + v.y * z}L${A.x + v.x * z} ${A.y + v.y * z}" class="raline w"/>`; }
-  if (d.t === 'txt') { const A = T(d.a); return pill(A.x, A.y, d.text); }
+  if (d.t === 'txt') {
+    /* Freie Beschriftung (z. B. Fenstermaße) weicht anderen Maßen senkrecht aus */
+    const A = T(d.a), w = pillW(d.text) / 2 + 3;
+    const dy = [0, 34, -34, 68, -68].find(o => !(PILLS || []).some(q => boxHit({ x0: A.x - w, y0: A.y + o - 18, x1: A.x + w, y1: A.y + o + 18 }, q) > 4)) ?? 0;
+    return pill(A.x, A.y + dy, d.text);
+  }
   if (d.t === 'tri') return `<path d="M${d.pts.map(p => { const q = T(p); return q.x + ' ' + q.y; }).join('L')}Z" class="triline"/>`;
   if (d.t === 'dot') { const A = T(d.a); return `<circle cx="${A.x}" cy="${A.y}" r="4.5" fill="#fff"/>`; }
   return '';
