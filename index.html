@@ -201,6 +201,16 @@ h1,h2,h3{font-family:var(--fh);font-weight:800;letter-spacing:.01em;margin:0;lin
 .badge.neg circle{fill:#ffe1dc;stroke:var(--red)}
 .badge.neg text{fill:var(--red)}
 .badge.ok circle{fill:#dff3e7;stroke:var(--green)}
+.strip{fill:rgba(255,107,91,.55);stroke:#ff6b5b;stroke-width:1.5;pointer-events:none}
+.pill.r rect{stroke:#ff8a7d}.pill.r text{fill:#ffb3aa}
+.wish{background:#fff1c2;border:1.5px solid #f1dc94;border-radius:12px;padding:10px 12px;line-height:1.45;font-weight:600;color:#4d3a00}
+.wish small{display:block;font-weight:800;color:#8a6a00;text-transform:uppercase;font-size:11px;letter-spacing:.08em;margin-bottom:2px}
+.howto{margin:6px 0 0;padding-left:20px;color:var(--ink);font-size:14.5px;line-height:1.5;font-weight:600}
+.isteps{padding-left:22px;margin:10px 0}.isteps li{margin:6px 0;line-height:1.45;color:var(--ink2)}
+.example{background:#f4efe3;border-radius:12px;padding:12px 14px;line-height:1.5;color:var(--ink2);margin:8px 0}
+.example small{display:block;font-weight:800;color:var(--ink);text-transform:uppercase;font-size:11.5px;letter-spacing:.08em;margin-bottom:4px}
+.example .calc{display:block;font-family:var(--fh);font-weight:700;font-size:18px;color:var(--ink);margin:3px 0 3px 10px}
+.example .calc:first-of-type{margin-top:8px}.example .calc:last-of-type{margin-bottom:8px}
 .leader{stroke:#fff;stroke-width:2;stroke-dasharray:5 4;pointer-events:none}
 .leaddot{fill:#fff;pointer-events:none}
 .guide{stroke:rgba(255,255,255,.75);stroke-width:2.5;stroke-dasharray:3 8;stroke-linecap:round}
@@ -318,9 +328,17 @@ h1,h2,h3{font-family:var(--fh);font-weight:800;letter-spacing:.01em;margin:0;lin
    ========================================================= */
 const SB = { url: 'https://kqipznhjevkcedsfigwd.supabase.co', key: 'sb_publishable_Qlf4NsEJ90NcBnpBwWR36g_WuXZijnm' };
 const START_CASH = 500;
-const TIER_JOBS = { 1: 0, 2: 2, 3: 4, 4: 7 };
-const TIER_MULT = { 1: 1, 2: 1.25, 3: 1.5, 4: 1.8 };
-const TIER_BONUS = { 1: 0, 2: 20, 3: 50, 4: 150 };
+const TIER_MULT = { 1: 1, 2: 1.25, 3: 1.5, 4: 1.8, 5: 2 };
+const TIER_BONUS = { 1: 0, 2: 20, 3: 50, 4: 150, 5: 200 };
+/* Tempo: Ab wie vielen erledigten Aufträgen eine Stufe aufgeht, hängt von der Spieldauer ab.
+   Annahme: im Schnitt etwa 6,5 Minuten pro Auftrag. Die Stufen öffnen bei 20/40/60/80 % der
+   erwarteten Auftragszahl. Training rechnet wie eine 60-Minuten-Runde. */
+const MIN_PER_JOB = 6.5, TIER_FRAC = { 2: 0.2, 3: 0.4, 4: 0.6, 5: 0.8 }, TIME_FRAC = { 2: 0.25, 3: 0.45, 4: 0.65, 5: 0.8 };
+function tierNeeds(mins) {
+  const J = (mins || 60) / MIN_PER_JOB, need = { 1: 0 }; let prev = 0;
+  for (let t = 2; t <= 5; t++) { need[t] = Math.max(prev + 1, Math.round(J * TIER_FRAC[t])); prev = need[t]; }
+  return need;
+}
 const PY_BONUS = 70;
 const COSTS = { wrong: 10, kind: 5, miscut: 5, abort: 40, refill: 60, cutHint: 10, hints: [5, 10, 25] };
 const COLORS = ['#f4c542', '#58c4b0', '#f2876a', '#a68ae6', '#86c95f', '#69aef0', '#f29ac0'];
@@ -378,13 +396,13 @@ function atomize(a, b, snaps) {
 }
 
 /* ---------- Flächenarten ---------- */
-const KINDS = { rechteck: 'Rechteck', quadrat: 'Quadrat', dreieck: 'Dreieck', parallelogramm: 'Parallelogramm', trapez: 'Trapez', raute: 'Raute', drachen: 'Drachen', halbkreis: 'Halbkreis', vieleck: 'Regelm. Vieleck' };
-const KIND_ORDER = ['rechteck', 'quadrat', 'dreieck', 'parallelogramm', 'trapez', 'raute', 'drachen', 'halbkreis', 'vieleck'];
+const KINDS = { rechteck: 'Rechteck', quadrat: 'Quadrat', dreieck: 'Dreieck', parallelogramm: 'Parallelogramm', trapez: 'Trapez', raute: 'Raute', drachen: 'Drachen', halbkreis: 'Halbkreis', viertelkreis: 'Viertelkreis', vieleck: 'Regelm. Vieleck' };
+const KIND_ORDER = ['rechteck', 'quadrat', 'dreieck', 'parallelogramm', 'trapez', 'raute', 'drachen', 'halbkreis', 'viertelkreis', 'vieleck'];
 const KIND_ICON = {
   rechteck: '<rect x="3" y="6" width="26" height="14"/>', quadrat: '<rect x="8" y="3" width="18" height="18"/>',
   dreieck: '<path d="M3 21 L29 21 L12 3Z"/>', parallelogramm: '<path d="M3 21 L22 21 L29 4 L10 4Z"/>',
   trapez: '<path d="M2 21 L30 21 L23 4 L9 4Z"/>', raute: '<path d="M16 2 L28 12 L16 22 L4 12Z"/>',
-  drachen: '<path d="M16 2 L25 9 L16 23 L7 9Z"/>', halbkreis: '<path d="M3 19 A13 13 0 0 1 29 19Z"/>',
+  drachen: '<path d="M16 2 L25 9 L16 23 L7 9Z"/>', halbkreis: '<path d="M3 19 A13 13 0 0 1 29 19Z"/>', viertelkreis: '<path d="M7 21 L7 3 A18 18 0 0 1 25 21Z"/>',
   vieleck: '<path d="M10 3 L22 3 L28 12 L22 21 L10 21 L4 12Z"/>'
 };
 const kindIcon = k => `<svg viewBox="0 0 32 24" fill="#f4c542" stroke="#16213a" stroke-width="1.8" stroke-linejoin="round">${KIND_ICON[k]}</svg>`;
@@ -402,14 +420,29 @@ function pyth(nice, ks, adds, cond) {
 function mk(kind, pts, area, o) {
   const p = Object.assign({ kind, pts, area, accept: [kind], corners: null, sign: 1, traps: [], py: null }, o);
   /* Bei Pythagoras darf mit gerundeter oder ungerundeter Länge weitergerechnet werden */
-  if (p.py) { const x = Math.sqrt(p.py.c * p.py.c - p.py.k * p.py.k); p.tol = tol(area) + Math.abs(area) * 0.006 / Math.max(x, 0.1); }
+  if (p.py) { const x = pyLen(p.py); p.tol = tol(area) + Math.abs(area) * 0.006 / Math.max(x, 0.1); }
   return p;
 }
 const ptol = p => p.tol || tol(p.area);
-function pyH1(py) { return `${py.label || 'Eine Länge'} fehlt. Sie ist eine Kathete in einem rechtwinkligen Dreieck: Hypotenuse ${py.ct || m(py.c)}, andere Kathete ${py.kt || m(py.k)}. Satz des Pythagoras: a² + b² = c².`; }
+/* Pythagoras: entweder fehlt eine Kathete (c und k bekannt) oder die Hypotenuse (hyp: a und b bekannt) */
+const pyLen = py => py.hyp ? Math.sqrt(py.a * py.a + py.b * py.b) : Math.sqrt(py.c * py.c - py.k * py.k);
+const pyKey = py => py.hyp ? 'H' + py.a + '|' + py.b : py.c + '|' + py.k;
+function pyH1(py) {
+  if (py.hyp) return `${py.label || 'Eine Länge'} fehlt. Sie ist die Hypotenuse, also die längste Seite in einem rechtwinkligen Dreieck. Die Katheten sind ${py.at || m(py.a)} und ${py.bt || m(py.b)} lang. Satz des Pythagoras: a² + b² = c².`;
+  return `${py.label || 'Eine Länge'} fehlt. Sie ist eine Kathete in einem rechtwinkligen Dreieck: Hypotenuse ${py.ct || m(py.c)}, andere Kathete ${py.kt || m(py.k)}. Satz des Pythagoras: a² + b² = c².`;
+}
 function pyH2(py) {
+  if (py.hyp) {
+    const x2 = py.a * py.a + py.b * py.b, x = Math.sqrt(x2), ex = Math.abs(x - r2(x)) < 1e-9;
+    return `${py.name}² = ${nf(py.a)}² + ${nf(py.b)}² = ${nf(py.a * py.a, 4)} + ${nf(py.b * py.b, 4)} = ${nf(x2, 4)}, also ${py.name} ${ex ? '=' : '≈'} ${m(x)}.`;
+  }
   const x2 = py.c * py.c - py.k * py.k, x = Math.sqrt(x2), ex = Math.abs(x - r2(x)) < 1e-9;
   return `${py.name}² = ${nf(py.c)}² − ${nf(py.k)}² = ${nf(py.c * py.c, 4)} − ${nf(py.k * py.k, 4)} = ${nf(x2, 4)}, also ${py.name} ${ex ? '=' : '≈'} ${m(x)}.`;
+}
+/* Hypotenuse aus zwei Katheten; bei DEC auch krumme Werte. Liefert [a, b, c] */
+function hypT(nice, as, bs, cond) {
+  if (DEC) for (let i = 0; i < 60; i++) { const a = R.pick(as), b = R.pick(bs), c = r2(Math.hypot(a, b)); if (!cond || cond([a, b, c])) return [a, b, c]; }
+  return pickT(nice, cond);
 }
 function withPy(o, h1, h2) { return o.py ? [h1 + ' ' + pyH1(o.py), pyH2(o.py) + ' ' + h2] : [h1, h2]; }
 
@@ -445,14 +478,36 @@ function pPara(pts, g, h, o = {}) {
   const [h1, h2] = withPy(o, 'Parallelogramm: A = g · h. Nimm die Höhe, die senkrecht auf g steht, nicht die schräge Seite.', `g = ${o.gt || m(g)}, h = ${o.ht || m(h)}. A = ${nf(g)} · ${nf(h)} = ?`);
   return mk('parallelogramm', pts, g * h, { h1, h2, sol: `A = ${nf(g)} · ${nf(h)} = ${nf2(g * h)} m²`, traps: [{ v: g * h / 2, msg: 'Beim Parallelogramm wird nicht durch 2 geteilt.' }], py: o.py || null, sign: o.sign || 1 });
 }
+/* Rechteck in beliebiger Lage (z. B. an einer schrägen Seite). a = Länge, b = Breite */
+function pRectR(pts, a, b, o = {}) {
+  const [h1, h2] = withPy(o, 'Rechteck: A = a · b.' + (o.note || ''), `a = ${o.wt || m(a)}, b = ${o.ht || m(b)}. A = ${nf(a)} · ${nf(b)} = ?`);
+  const traps = [{ v: 2 * (a + b), msg: 'Das ist der Umfang. Gesucht ist die Fläche.' }];
+  if (o.py && o.py.hyp) traps.push({ v: (o.py.a + o.py.b) * b, msg: 'Die schräge Seite ist nicht einfach a + b. Rechne sie mit dem Satz des Pythagoras aus: c² = a² + b².' });
+  return mk('rechteck', pts, a * b, { accept: ['rechteck'], h1, h2, sol: `A = ${nf(a)} · ${nf(b)} = ${nf2(a * b)} m²`, traps, py: o.py || null, sign: o.sign || 1 });
+}
+/* Halbkreis über p1-p2. d = gerechneter Durchmesser (bei Pythagoras der gerundete Wert) */
 function pSemi(p1, p2, side, o = {}) {
-  const d = dist(p1, p2), r = d / 2, A = 3.14 * r * r / 2;
-  return mk('halbkreis', semiPts(p1, p2, side), A, {
-    corners: [p1, p2],
-    h1: 'Halbkreis: A = π · r² : 2. Rechne mit π ≈ 3,14. Am Plan erkennst du den Durchmesser d, der Radius ist halb so lang.' + (o.note || ''),
-    h2: `d = ${o.dt || m(d)}, r = ${nf(d)} : 2 = ${nf(r, 3)} m. A = 3,14 · ${nf(r, 3)}² : 2 = ?`,
-    sol: `A = 3,14 · ${nf(r, 3)}² : 2 ≈ ${nf2(A)} m²`,
-    traps: [{ v: 3.14 * r * r, msg: 'Das ist ein ganzer Kreis. Du brauchst nur die Hälfte.' }, { v: 3.14 * d * d / 2, msg: 'Du hast mit dem Durchmesser gerechnet. Nimm den Radius r = d : 2.' }, { v: 3.14 * d / 2, msg: 'Der Radius muss quadriert werden: r² = r · r.' }, { v: 3.14 * r * 2 / 2, msg: 'Der Radius muss quadriert werden: r² = r · r, nicht r · 2.' }],
+  const d = o.d ?? dist(p1, p2), r = d / 2, A = 3.14 * r * r / 2;
+  const [h1, h2] = withPy(o, 'Halbkreis: A = π · r² : 2. Rechne mit π ≈ 3,14. Am Plan erkennst du den Durchmesser d, der Radius ist halb so lang.' + (o.note || ''),
+    `d = ${o.dt || m(d)}, r = ${nf(d)} : 2 = ${nf(r, 3)} m. A = 3,14 · ${nf(r, 3)}² : 2 = ?`);
+  const traps = [{ v: 3.14 * r * r, msg: 'Das ist ein ganzer Kreis. Du brauchst nur die Hälfte.' }, { v: 3.14 * d * d / 2, msg: 'Du hast mit dem Durchmesser gerechnet. Nimm den Radius r = d : 2.' }, { v: 3.14 * d / 2, msg: 'Der Radius muss quadriert werden: r² = r · r.' }, { v: 3.14 * r * 2 / 2, msg: 'Der Radius muss quadriert werden: r² = r · r, nicht r · 2.' }];
+  if (o.py && o.py.hyp) traps.push({ v: 3.14 * ((o.py.a + o.py.b) / 2) ** 2 / 2, msg: 'Der Durchmesser ist nicht einfach a + b. Rechne ihn mit dem Satz des Pythagoras aus: c² = a² + b².' });
+  return mk('halbkreis', semiPts(p1, p2, side), A, { corners: [p1, p2], h1, h2, sol: `A = 3,14 · ${nf(r, 3)}² : 2 ≈ ${nf2(A)} m²`, traps, py: o.py || null, sign: o.sign || 1 });
+}
+/* Viertelkreis um den Mittelpunkt c mit Radius r, Bogen von Winkel a0 bis a0 + 90° */
+function quarterPts(c, r, a0, N = 24) {
+  const out = [c];
+  for (let i = 0; i <= N; i++) { const t = a0 + Math.PI / 2 * i / N; out.push(P(c.x + r * Math.cos(t), c.y + r * Math.sin(t))); }
+  return out;
+}
+function pQuarter(c, r, a0, o = {}) {
+  const pts = quarterPts(c, r, a0), A = 3.14 * r * r / 4;
+  return mk('viertelkreis', pts, A, {
+    corners: [c, pts[1], pts[pts.length - 1]],
+    h1: 'Viertelkreis: A = π · r² : 4. Rechne mit π ≈ 3,14. Der Radius r reicht von der Ecke bis zum Bogen.' + (o.note || ''),
+    h2: `r = ${o.rt || m(r)}. A = 3,14 · ${nf(r)}² : 4 = ?`,
+    sol: `A = 3,14 · ${nf(r)}² : 4 ≈ ${nf2(A)} m²`,
+    traps: [{ v: 3.14 * r * r, msg: 'Das ist ein ganzer Kreis. Du brauchst nur ein Viertel davon.' }, { v: 3.14 * r * r / 2, msg: 'Das ist ein Halbkreis. Ein Viertelkreis ist nur halb so groß.' }, { v: 3.14 * r * 2 / 4, msg: 'Der Radius muss quadriert werden: r² = r · r, nicht r · 2.' }, { v: 3.14 * r / 4, msg: 'Der Radius muss quadriert werden: r² = r · r.' }],
     sign: o.sign || 1
   });
 }
@@ -580,7 +635,37 @@ const TPL = [
       decomps: [{ cuts: [[A, B], [A, D]], parts: [pPara([P(0, 0), P(g, 0), B, A], g, hp), pRect(s, hp, g, Rh, { wt: `${m(g)} (so breit wie oben angegeben)` }), pTri([A, D, E], q, Rh, { right: true, ht: `${m(Rh)} (so hoch wie die Parkfläche)` })] }],
       holes: [], dims: [Dm(P(0, 0), P(g, 0)), Hd(P(s, 0), A), Dm(B, C), Dm(E, D), Dm(D, C), Ra(D, E, A)] };
   } },
+  { id: 'eckterrasse', tier: 2, mat: 'pflaster', make(c) {
+    const W = V([4, 5, 6], [4.5, 5.25, 5.6]), H = V([2, 2.5, 3], [2.4, 2.75]);
+    return { title: 'Terrasse mit runder Ecke', story: `${c} lässt eine Terrasse pflastern. Rechts ist sie rund, die Rundung ist ein Viertelkreis.`,
+      decomps: [{ cuts: [[P(W, 0), P(W, H)]], parts: [pRect(0, 0, W, H), pQuarter(P(W, 0), H, 0, { rt: `${m(H)} (so hoch wie das Rechteck)` })] }],
+      holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Dm(P(W, 0), P(r2(W + H), 0), m(H))] };
+  } },
+  { id: 'sitzplatz', tier: 2, mat: 'wpc', make(c) {
+    const [a, b, cc] = hypT([[3, 4, 5], [4, 3, 5], [1.5, 2, 2.5], [2, 1.5, 2.5], [2.4, 3.2, 4], [3.2, 2.4, 4], [2.1, 2.8, 3.5]], [2, 2.5, 3, 3.5], [1.5, 2, 2.5, 3]);
+    const d = V([1, 1.2, 1.5], [0.8, 1.25]), L = Math.hypot(a, b), nx = b / L * d, ny = a / L * d;
+    const O = P(0, 0), A = P(a, 0), B = P(0, b), A2 = P(a + nx, ny), B2 = P(nx, b + ny);
+    const py = { hyp: true, a, b, name: 'c', label: 'Die Länge c des Stegs' };
+    return { title: 'Sitzplatz mit Steg', story: `${c} bekommt einen dreieckigen Sitzplatz aus Holz. An der schrägen Seite entlang läuft ein Steg. Gemessen wurden nur die beiden kurzen Seiten.`,
+      decomps: [{ cuts: [[A, B]], parts: [pTri([O, A, B], a, b, { right: true }), pRectR([A, A2, B2, B], cc, d, { wt: 'c (mit Pythagoras)', py, note: ' Der Steg ist genau so lang wie die schräge Seite des Dreiecks.' })] }],
+      holes: [], dims: [Dm(O, A), Dm(O, B), Ra(O, A, B), Dm(A, A2, m(d), { off: 30 }), Lb(A2, B2, 'c = ?')] };
+  } },
   { id: 'hof2', tier: 3, mat: 'pflaster', make(c) { return hof(c, true); } },
+  { id: 'mondbeet', tier: 3, mat: 'rasen', make(c) {
+    const [a, b, cc] = hypT([[3, 4, 5], [4, 3, 5], [2.4, 3.2, 4], [3.2, 2.4, 4], [1.8, 2.4, 3], [2.4, 1.8, 3]], [2.5, 3, 3.5, 4], [2, 2.5, 3]);
+    const O = P(0, 0), A = P(a, 0), B = P(0, b);
+    const py = { hyp: true, a, b, name: 'd', label: 'Der Durchmesser d des Halbkreises' };
+    return { title: 'Rasen mit Halbrund', story: `${c} will eine Rasenfläche: ein rechtwinkliges Dreieck, an dessen langer Seite ein Halbkreis anschließt. Gemessen wurden nur die beiden kurzen Seiten.`,
+      decomps: [{ cuts: [[A, B]], parts: [pTri([O, A, B], a, b, { right: true }), pSemi(A, B, -1, { d: cc, dt: 'd (mit Pythagoras)', py, note: ' Der Durchmesser ist genau die lange Seite des Dreiecks.' })] }],
+      holes: [], dims: [Dm(O, A), Dm(O, B), Ra(O, A, B)] };
+  } },
+  { id: 'spielwiese', tier: 3, mat: 'rasen', make(c) {
+    const W = V([6, 7, 8], [6.5, 7.5]), H = V([3, 4, 5], [3.5, 4.5]), r = pickT(DEC ? [1.6, 1.8, 2.2] : [1.5, 2, 2.5], x => x <= H - 1.2);
+    return { title: 'Spielwiese mit Sandkasten', story: `${c} lässt eine Spielwiese mit Rollrasen anlegen. In der Ecke steht ein Sandkasten in Viertelkreisform, dort kommt kein Rasen hin. Rechts endet die Wiese halbrund.`,
+      decomps: [{ cuts: [[P(W, 0), P(W, H)]], parts: [pRect(0, 0, W, H), pSemi(P(W, 0), P(W, H), -1, { dt: `${m(H)} (so breit wie die Wiese)` })] }],
+      holes: [pQuarter(P(0, H), r, -Math.PI / 2, { sign: -1 })],
+      dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Dm(P(0, H), P(r, H), m(r))] };
+  } },
   { id: 'erker', tier: 3, mat: 'parkett', make(c) {
     const W = V([6, 7, 8], [6.5, 7.4]), H = V([4, 5], [4.25, 4.6]);
     if (R.chance(0.6)) {
@@ -684,33 +769,99 @@ function hof(c, py) {
     holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(W, 0), B), Dm(D, C), py ? Lb(B, C, m(cc)) : Dm(A, D)] };
 }
 
-const TAGS = { rechteck: 'Rechteck', quadrat: 'Quadrat', dreieck: 'Dreieck', parallelogramm: 'Parallelogramm', trapez: 'Trapez', raute: 'Raute', drachen: 'Drachen', halbkreis: 'Halbkreis', vieleck: 'Vieleck' };
-/* Je mehr Aufträge erledigt sind, desto öfter kommen Kommazahlen */
-const decChance = done => done < 2 ? 0 : Math.min(0.85, 0.2 + 0.1 * done);
-function buildJob(tpl, done = 0, forceDec) {
-  DEC = forceDec ?? R.chance(decChance(done));
+const TAGS = { rechteck: 'Rechteck', quadrat: 'Quadrat', dreieck: 'Dreieck', parallelogramm: 'Parallelogramm', trapez: 'Trapez', raute: 'Raute', drachen: 'Drachen', halbkreis: 'Halbkreis', viertelkreis: 'Viertelkreis', vieleck: 'Vieleck' };
+/* Kommazahlen kommen erst ab Stufe 2 und werden bis Stufe 4 immer häufiger (Tempo wie die Stufen) */
+function decChance(g) {
+  if (!g) return 0;
+  const need = tierNeeds(g.mins);
+  if (g.done < need[2]) return 0;
+  return Math.min(0.85, 0.3 + 0.55 * (g.done - need[2]) / Math.max(1, need[4] - need[2]));
+}
+/* g: Spielstand (für Tempo und Kommazahlen), special: Auftrag bekommt einen Sonderwunsch (Stufe 5) */
+function buildJob(tpl, g = null, special = false, forceDec) {
+  DEC = forceDec ?? R.chance(decChance(g));
   const cust = R.pick(NAMES), s = tpl.make(cust);
   const job = Object.assign({ id: uid(), tpl: tpl.id, tier: tpl.tier, mat: tpl.mat, cust, dec: DEC }, s);
   DEC = false;
+  if (special) { job.extra = makeExtra(job); job.tier = 5; }
   const map = new Map();
   job.decomps.forEach(d => d.parts.forEach(p => (p.corners || p.pts).forEach(q => map.set(pk(q), P(q.x, q.y)))));
   job.snaps = [...map.values()];
   job.decomps.forEach(d => { const set = new Set(); d.cuts.forEach(([a, b]) => atomize(a, b, job.snaps).forEach(k => set.add(k))); d.atoms = [...set]; });
   const minParts = Math.min(...job.decomps.map(d => d.parts.length)) + job.holes.length;
-  const pyCount = new Set(job.decomps[0].parts.concat(job.holes).filter(p => p.py).map(p => p.py.c + '|' + p.py.k)).size;
+  const pyCount = new Set(job.decomps[0].parts.concat(job.holes).filter(p => p.py).map(p => pyKey(p.py))).size;
   job.py = pyCount > 0;
-  job.steps = minParts + 2 * pyCount + 2;
+  job.steps = minParts + 2 * pyCount + 2 + (job.extra ? 2 : 0);
   /* Pythagoras ist deutlich mehr Arbeit als eine reine Flächenformel: eigener Zuschlag je Rechnung */
-  job.pyBonus = pyCount * PY_BONUS * TIER_MULT[tpl.tier];
-  job.laborBase = round5((25 + TIER_BONUS[tpl.tier] + job.steps * 20 * TIER_MULT[tpl.tier] + job.pyBonus) * (job.dec ? 1.25 : 1));
+  job.pyBonus = pyCount * PY_BONUS * TIER_MULT[job.tier];
+  job.laborBase = round5((25 + TIER_BONUS[job.tier] + job.steps * 20 * TIER_MULT[job.tier] + job.pyBonus) * (job.dec ? 1.25 : 1));
   job.area = job.decomps[0].parts.reduce((a, p) => a + p.area, 0) - job.holes.reduce((a, p) => a + p.area, 0);
-  job.need = packs(job.area, MAT[job.mat]);
+  job.need = packs(job.extra ? extraTarget(job, job.area) : job.area, MAT[job.mat]);
   const tags = new Set(); job.decomps[0].parts.concat(job.holes).forEach(p => tags.add(TAGS[p.kind]));
-  job.tags = [...tags]; if (job.py) job.tags.push((pyCount > 1 ? pyCount + '× ' : '') + 'Pythagoras-Zuschlag'); if (job.dec) job.tags.push('Kommazahlen'); if (job.holes.length) job.tags.push('Aussparung'); if (job.decomps.length > 1) job.tags.push('Mehrere Wege');
+  job.tags = [...tags]; if (job.py) job.tags.push((pyCount > 1 ? pyCount + '× ' : '') + 'Pythagoras-Zuschlag'); if (job.dec) job.tags.push('Kommazahlen'); if (job.holes.length) job.tags.push('Aussparung'); if (job.decomps.length > 1) job.tags.push('Mehrere Wege'); if (job.extra) job.tags.push(job.extra.type === 'rand' ? 'Sonderwunsch: Randstreifen' : 'Sonderwunsch: Zuschlag');
   Object.assign(job, { phase: 'cut', cut: [], cutN: 0, dIdx: -1, ps: [], sel: 0, tot: { done: false, val: null, hint: 0, err: 0 }, ord: { hint: 0, qty: null }, err: 0, costs: 0, solved: 0, mis: 0, guides: tpl.tier === 1 });
   return job;
 }
 const partsOf = job => job.decomps[job.dIdx].parts.concat(job.holes);
+
+/* ---------- Sonderwünsche (Stufe 5) ---------- */
+/* Randstreifen: ein Streifen entlang der unteren Kante bleibt frei (cm in m umrechnen, abziehen).
+   Zuschlag: ein Prozentsatz kommt auf die Fläche drauf. */
+const RAND_W = { farbe: [20, 25, 30, 40], pflaster: [20, 25, 30, 40, 50], matten: [10, 15, 20, 25], default: [10, 15, 20, 25, 30] };
+const RAND_TXT = {
+  farbe: w => `Unten an der Wand bleibt ein ${w} cm hoher Sockel ungestrichen. Dort kommen später Fliesen hin.`,
+  pflaster: w => `Entlang der unteren Kante im Plan kommt ein ${w} cm breiter Kiesstreifen. Dort wird nicht gepflastert.`,
+  laminat: w => `Entlang der unteren Wand im Plan bleibt ein ${w} cm breiter Streifen frei. Dort kommt eine Heizungsverkleidung hin.`,
+  parkett: w => `Entlang der unteren Wand im Plan bleibt ein ${w} cm breiter Streifen frei. Dort kommt eine Heizungsverkleidung hin.`,
+  dielen: w => `Entlang der unteren Kante im Plan bleibt ein ${w} cm breiter Streifen frei. Dort kommt ein Pflanzkasten hin.`,
+  matten: w => `Entlang der unteren Kante im Plan kommt eine ${w} cm breite Holzeinfassung. Dort liegen keine Matten.`,
+  rasen: w => `Entlang der unteren Kante im Plan kommen ${w} cm breite Rasenkantensteine. Dort kommt kein Rasen hin.`,
+  default: w => `Entlang der unteren Kante im Plan bleibt ein ${w} cm breiter Streifen frei.`
+};
+const PCT = {
+  farbe: { p: [10, 15, 20], t: p => `Die Wand hat groben Rauputz. Durch die Struktur ist die echte Oberfläche ${p} % größer als im Plan.` },
+  bahnen: { p: [15, 20, 25], t: p => `Der Plan zeigt das Dach von oben. Weil das Dach schräg ist, ist die echte Dachfläche ${p} % größer.` },
+  pflaster: { p: [5, 10, 15], t: p => `Der Platz liegt am Hang. Die echte Fläche ist dadurch ${p} % größer als im Plan.` },
+  parkett: { p: [15, 20, 25], t: (p, c) => `${c} will denselben Boden auch im Flur. Der Flur hat ${p} % der Fläche dieses Raums.` },
+  laminat: { p: [15, 20, 25], t: (p, c) => `${c} will denselben Boden auch im Flur. Der Flur hat ${p} % der Fläche dieses Raums.` },
+  dielen: { p: [10, 15, 20], t: p => `Dazu kommt eine umlaufende Sitzbank aus Dielen. Dafür brauchst du ${p} % der Fläche zusätzlich.` },
+  matten: { p: [10, 15, 20, 25], t: p => `Unter den Schaukeln kommt eine zweite Lage Matten. Das sind ${p} % der Fläche zusätzlich.` },
+  rasen: { p: [10, 15, 20], t: p => `Der Garten liegt am Hang. Die echte Fläche ist dadurch ${p} % größer als im Plan.` },
+  default: { p: [10, 15, 20], t: (p, c) => `${c} will die Fläche um ${p} % vergrößern lassen.` }
+};
+/* Längste waagrechte Kante ganz unten, die am Plan direkt bemaßt ist */
+function randEdge(job) {
+  const parts = job.decomps[0].parts; let y0 = Infinity;
+  parts.forEach(p => p.pts.forEach(q => { y0 = Math.min(y0, q.y); }));
+  const segs = [];
+  parts.forEach(p => p.pts.forEach((q, i) => { const n = p.pts[(i + 1) % p.pts.length]; if (Math.abs(q.y - y0) < 1e-6 && Math.abs(n.y - y0) < 1e-6 && Math.abs(q.x - n.x) > 1e-6) segs.push([Math.min(q.x, n.x), Math.max(q.x, n.x)]); }));
+  if (!segs.length) return null;
+  segs.sort((a, b) => a[0] - b[0]);
+  const merged = [segs[0].slice()];
+  segs.slice(1).forEach(s => { const l = merged[merged.length - 1]; if (s[0] <= l[1] + 1e-6) l[1] = Math.max(l[1], s[1]); else merged.push(s.slice()); });
+  const [x0, x1] = merged.reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a);
+  const labeled = job.dims.some(d => d.t === 'dim' && Math.abs(d.a.y - y0) < 1e-6 && Math.abs(d.b.y - y0) < 1e-6 && Math.abs(Math.min(d.a.x, d.b.x) - x0) < 1e-6 && Math.abs(Math.max(d.a.x, d.b.x) - x1) < 1e-6);
+  return labeled ? { x0, x1, y0 } : null;
+}
+/* Der Streifen muss ganz in der Figur liegen (keine schrägen Enden) und darf keine Aussparung berühren */
+function stripFits(job, e, w) {
+  const polys = job.decomps[0].parts.map(p => p.pts), inFigM = (x, y) => polys.some(pp => inPoly({ x, y }, pp));
+  if (!inFigM(e.x0 + 0.01, e.y0 + w) || !inFigM(e.x1 - 0.01, e.y0 + w)) return false;
+  return job.holes.every(h => h.pts.every(q => q.y > e.y0 + w + 0.05));
+}
+function makeExtra(job) {
+  const M = job.mat, e = randEdge(job), ws = (RAND_W[M] || RAND_W.default).filter(w => e && stripFits(job, e, w / 100));
+  const base = { val: null, hint: 0, err: 0, done: false };
+  if (ws.length && R.chance(0.55)) {
+    const w = R.pick(ws);
+    return Object.assign({ type: 'rand', w, L: r2(e.x1 - e.x0), x0: e.x0, x1: e.x1, y0: e.y0, text: (RAND_TXT[M] || RAND_TXT.default)(w) }, base);
+  }
+  const pc = PCT[M] || PCT.default, p = R.pick(pc.p);
+  return Object.assign({ type: 'pct', p, text: pc.t(p, job.cust) }, base);
+}
+const extraTarget = (job, A) => job.extra.type === 'rand' ? A - job.extra.L * job.extra.w / 100 : A * (1 + job.extra.p / 100);
+/* Fläche, mit der bestellt wird */
+const orderArea = job => job.extra ? job.extra.val : job.tot.val;
 
 /* ---------- Spielstand ---------- */
 const UP = {
@@ -719,21 +870,36 @@ const UP = {
   wagen: { name: 'Lieferwagen', price: 200, desc: 'Du holst fehlendes Material selbst. Keine Gebühr für Nachlieferungen (sonst 60 €).', icon: '<rect x="2" y="7" width="12" height="9" fill="#f5b800"/><path d="M14 10h4l3 3v3h-7z" fill="#f5b800"/><circle cx="6" cy="18" r="2" fill="#fff"/><circle cx="17" cy="18" r="2" fill="#fff"/>' },
   meister: { name: 'Meisterbrief', price: 450, desc: 'Kunden zahlen für fehlerfreie Arbeit mehr: Bonus 40 % statt 20 % vom Lohn.', icon: '<circle cx="12" cy="10" r="6" fill="#f5b800"/><path d="M8 15l-2 7 6-3 6 3-2-7" fill="#f5b800"/>' }
 };
-const newGame = () => ({ cash: START_CASH, ruf: 1, up: {}, done: 0, offers: [], job: null, clean: 0 });
+/* mins: Rundendauer (null = Training), t0: Rundenstart in Serverzeit (ms) */
+const newGame = (mins = null, t0 = null) => ({ cash: START_CASH, ruf: 1, up: {}, done: 0, offers: [], job: null, clean: 0, mins, t0 });
 const firmValue = g => Math.round(g.cash + Object.keys(g.up).reduce((a, k) => a + UP[k].price * 0.7, 0));
 /* Ruf: pro Stern über 1 gibt es 10 % mehr Lohn (bei 0 Sternen 10 % weniger) */
 const rufMult = g => 1 + 0.1 * (g.ruf - 1);
 const laborOf = (job, g) => round5(job.laborBase * (g.up.werbung ? 1.15 : 1) * rufMult(g));
-const tierOpen = (g, t) => g.done >= TIER_JOBS[t];
-const TIERS = [1, 2, 3, 4];
-const TIER_INFO = { 2: 'Pythagoras, Halbkreise, Trapeze', 3: 'Vielecke, Aussparungen, Großaufträge', 4: 'Meisteraufträge: Dächer, Bühnen, Achteck-Pavillons' };
+const tierNeed = (g, t) => tierNeeds(g.mins)[t];
+/* Höchste offene Stufe: nach erledigten Aufträgen. In einer Klassenrunde rutscht man zusätzlich
+   mit der Zeit höchstens eine Stufe weiter, damit auch Langsamere die schweren Aufgaben sehen.
+   Das gilt erst ab dem ersten erledigten Auftrag. */
+function openTier(g) {
+  const need = tierNeeds(g.mins); let ct = 1;
+  for (let t = 2; t <= 5; t++) if (g.done >= need[t]) ct = t;
+  if (!g.t0 || !g.mins || g.done < 1) return ct;
+  const f = (Date.now() + S.offset - g.t0) / (g.mins * 60000);
+  let tt = 1; for (let t = 2; t <= 5; t++) if (f >= TIME_FRAC[t]) tt = t;
+  return Math.max(ct, Math.min(tt, ct + 1));
+}
+const tierOpen = (g, t) => t <= openTier(g);
+const TIERS = [1, 2, 3, 4, 5];
+const TIER_INFO = { 2: 'Pythagoras, Halb- und Viertelkreise, Trapeze', 3: 'Vielecke, Aussparungen, Großaufträge', 4: 'Meisteraufträge: Dächer, Bühnen, Achteck-Pavillons', 5: 'Sonderwünsche: Randstreifen in cm abziehen, Prozent-Zuschläge' };
+const tierName = t => t === 5 ? '5 (Sonderwünsche)' : String(t);
 
 function makeOffers(g) {
-  const n = g.up.werbung ? 4 : 3, tiers = TIERS.filter(t => tierOpen(g, t)), top = Math.max(...tiers), used = new Set(), offers = [];
-  const pool = TPL.filter(t => tiers.includes(t.tier));
+  const n = g.up.werbung ? 4 : 3, open = openTier(g), top = Math.min(open, 4), special = open >= 5, used = new Set(), offers = [];
+  const pool = TPL.filter(t => t.tier <= top);
   const draw = cond => { const l = pool.filter(t => !used.has(t.id) && cond(t)); if (!l.length) return null; const w = l.flatMap(t => t.tier === top ? [t, t, t] : t.tier === top - 1 ? [t, t] : [t]); const t = R.pick(w); used.add(t.id); return t; };
-  const first = draw(t => t.tier === top); if (first) offers.push(buildJob(first, g.done));
-  while (offers.length < n) { const t = draw(() => true); if (!t) break; offers.push(buildJob(t, g.done)); }
+  /* Mindestens ein Angebot aus der höchsten Stufe; ab Stufe 5 trägt es immer einen Sonderwunsch */
+  const first = draw(t => t.tier === top); if (first) offers.push(buildJob(first, g, special));
+  while (offers.length < n) { const t = draw(() => true); if (!t) break; offers.push(buildJob(t, g, special && t.tier >= 3 && R.chance(0.5))); }
   g.offers = offers;
 }
 
@@ -816,7 +982,7 @@ function handleRoom() {
   const st = S.room, rd = S.round; if (!st || !rd) return;
   if (!st.players.some(p => p.id === rd.id) && rd.joinedAt && Date.now() - rd.joinedAt > 8000) { toast('Du wurdest aus dem Raum entfernt. Tritt mit einem anderen Firmennamen neu bei.', 'bad'); leaveRound(); return; }
   if (st.status === 'running' && timeLeft() > 0) {
-    if (rd.roundNo !== st.round) { rd.roundNo = st.round; rd.game = newGame(); makeOffers(rd.game); S.screen = 'board'; S.input = ''; S.overlay = null; save(); S.dirty = true; SFX.big(); toast('Die Runde läuft! Viel Erfolg.', 'good'); render(); return; }
+    if (rd.roundNo !== st.round) { rd.roundNo = st.round; rd.game = newGame(st.minutes || null, st.started_at ? Date.parse(st.started_at) : null); makeOffers(rd.game); S.screen = 'board'; S.input = ''; S.overlay = 'intro'; save(); S.dirty = true; SFX.big(); toast('Die Runde läuft! Viel Erfolg.', 'good'); render(); return; }
     if (S.screen === 'wait' || S.screen === 'end') { S.screen = rd.game && rd.game.job ? 'job' : 'board'; render(); return; }
   } else if (st.status === 'lobby') {
     if (S.screen !== 'wait' && ['board', 'job', 'shop', 'end'].includes(S.screen)) { S.screen = 'wait'; render(); return; }
@@ -881,6 +1047,12 @@ function figSVG(job, opt = {}) {
   if (thumb) return s + '</svg>';
   FIG = { T, center, snaps: job.snaps.map(p => T(p)) };
   PILLS = [];
+  if (job.extra && job.extra.type === 'rand') {
+    /* Randstreifen schraffiert; sehr schmale Streifen werden mindestens 7 px hoch gezeichnet */
+    const x = job.extra, a = T(P(x.x0, x.y0)), b = T(P(x.x1, x.y0)), hgt = Math.max(7, x.w / 100 * k);
+    s += `<rect x="${a.x.toFixed(1)}" y="${(a.y - hgt).toFixed(1)}" width="${(b.x - a.x).toFixed(1)}" height="${hgt.toFixed(1)}" class="strip"/>`;
+    s += pill(a.x + (b.x - a.x) * 0.3, a.y - hgt - 20, `Streifen ${x.w} cm`, 'r');
+  }
   s += '<g>' + job.dims.map(d => dimSVG(d, T, center)).join('') + '</g>';
   const dimBoxes = PILLS; PILLS = null;
   if (calc) {
@@ -1084,7 +1256,7 @@ function submitTotal() {
   const parts = partsOf(job), A = totalTarget(job), own = parts.reduce((a, p, i) => a + p.sign * job.ps[i].val, 0);
   const tl = parts.reduce((a, p) => a + ptol(p), 0);
   if (Math.abs(v - A) <= tl || Math.abs(v - own) <= 0.015) {
-    job.tot.done = true; job.tot.val = v; job.phase = 'order'; S.input = ''; SFX.ok(); toast('Gesamtfläche stimmt. Jetzt Material bestellen!', 'good');
+    job.tot.done = true; job.tot.val = v; job.phase = job.extra ? 'extra' : 'order'; S.input = ''; SFX.ok(); toast(job.extra ? 'Gesamtfläche stimmt. Jetzt kommt der Sonderwunsch!' : 'Gesamtfläche stimmt. Jetzt Material bestellen!', 'good');
   } else {
     job.err++; job.tot.err++; pay(COSTS.wrong); SFX.bad(); S.fx.shake = true; S.input = '';
     const sumAbs = parts.reduce((a, p, i) => a + job.ps[i].val, 0);
@@ -1095,8 +1267,54 @@ function submitTotal() {
 function totalHint() {
   const job = G().job; if (job.tot.hint >= 3) return;
   pay(COSTS.hints[job.tot.hint]); job.tot.hint++;
-  if (job.tot.hint === 3) { job.solved++; job.tot.done = true; job.tot.val = r2(totalTarget(job)); job.phase = 'order'; S.input = ''; toast('Gesamtfläche eingetragen.'); }
+  if (job.tot.hint === 3) { job.solved++; job.tot.done = true; job.tot.val = r2(totalTarget(job)); job.phase = job.extra ? 'extra' : 'order'; S.input = ''; toast('Gesamtfläche eingetragen.'); }
   save(); render();
+}
+/* Sonderwunsch: gerechnet wird mit der eigenen Gesamtfläche des Schülers */
+function extraTraps(job) {
+  const x = job.extra, A = job.tot.val;
+  if (x.type === 'rand') {
+    const s = x.L * x.w / 100;
+    return [{ v: A - x.L * x.w, msg: `Achtung Einheiten: ${x.w} cm sind ${nf(x.w / 100)} m, nicht ${x.w} m.` },
+      { v: A - x.L * x.w / 10, msg: `${x.w} cm sind ${nf(x.w / 100)} m. Du hast durch 10 statt durch 100 geteilt.` },
+      { v: A + s, msg: 'Der Streifen wird nicht bearbeitet. Du musst ihn abziehen, nicht dazuzählen.' },
+      { v: s, msg: 'Das ist nur der Streifen. Zieh ihn noch von der Gesamtfläche ab.' },
+      { v: A, msg: 'Das ist noch die alte Fläche. Der Streifen fehlt noch.' }];
+  }
+  return [{ v: A * x.p / 100, msg: `Das sind nur die ${x.p} %. Zähl sie noch zur Fläche dazu.` },
+    { v: A + x.p, msg: `${x.p} % heißt ${x.p} von 100, nicht ${x.p} m² mehr.` },
+    { v: A * (1 - x.p / 100), msg: 'Die Prozente kommen dazu, nicht weg.' },
+    { v: A, msg: 'Das ist noch die alte Fläche. Der Zuschlag fehlt noch.' }];
+}
+function submitExtra() {
+  const job = G().job, x = job.extra, v = parseNum(S.input); if (isNaN(v)) { toast('Tippe zuerst eine Zahl ein.'); return; }
+  const want = extraTarget(job, job.tot.val), tl = Math.max(0.02, Math.abs(want) * 0.002);
+  if (Math.abs(v - want) <= tl) {
+    x.done = true; x.val = v; job.phase = 'order'; S.input = ''; SFX.ok(); toast('Sonderwunsch eingerechnet. Jetzt Material bestellen!', 'good');
+  } else {
+    job.err++; x.err++; pay(COSTS.wrong); SFX.bad(); S.fx.shake = true; S.input = '';
+    const trap = extraTraps(job).find(t => Math.abs(v - t.v) <= Math.max(0.02, Math.abs(t.v) * 0.002));
+    toast((trap ? trap.msg : 'Das stimmt noch nicht. Lies den Sonderwunsch noch einmal genau.') + ' (−10 €)', 'bad');
+  }
+  S.dirty = true; save(); render();
+}
+function extraHint() {
+  const job = G().job, x = job.extra; if (x.hint >= 3) return;
+  pay(COSTS.hints[x.hint]); x.hint++;
+  if (x.hint === 3) { job.solved++; x.done = true; x.val = r2(extraTarget(job, job.tot.val)); job.phase = 'order'; S.input = ''; toast('Fläche mit Sonderwunsch eingetragen.'); }
+  save(); render();
+}
+function extraHints(job) {
+  const x = job.extra, A = job.tot.val, hs = [];
+  if (x.type === 'rand') {
+    const wm = x.w / 100, s = x.L * wm;
+    if (x.hint >= 1) hs.push(`Der Streifen ist ein langes, schmales Rechteck: ${m(x.L)} lang und ${x.w} cm breit. Rechne die Breite zuerst in Meter um (100 cm = 1 m). Dann ziehst du den Streifen von der Gesamtfläche ab.`);
+    if (x.hint >= 2) hs.push(`${x.w} cm = ${nf(wm)} m. Streifen: ${nf(x.L)} · ${nf(wm)} = ${nf(s, 4)} m². Fläche: ${nf2(A)} − ${nf(s, 4)} = ?`);
+  } else {
+    if (x.hint >= 1) hs.push(`Zur Fläche kommen noch ${x.p} % dazu. 100 % + ${x.p} % = ${100 + x.p} %. Du kannst also gleich mit ${nf(1 + x.p / 100)} malnehmen.`);
+    if (x.hint >= 2) hs.push(`${nf2(A)} · ${nf(1 + x.p / 100)} = ?`);
+  }
+  return hs;
 }
 function totalExpr(job) { return partsOf(job).map((p, i) => (i === 0 ? (p.sign < 0 ? '− ' : '') : (p.sign < 0 ? ' − ' : ' + ')) + nf2(job.ps[i].val)).join(''); }
 
@@ -1105,7 +1323,7 @@ function submitOrder() {
   const g = G(), job = g.job, q = parseInt(S.input, 10);
   if (!q || q < 1 || q > 999) { toast('Bestelle mindestens 1 ganze Einheit.'); return; }
   job.ord.qty = q; S.input = '';
-  const M = MAT[job.mat], needS = packs(job.tot.val, M), target = q === needS ? needS : job.need;
+  const M = MAT[job.mat], needS = packs(orderArea(job), M), target = q === needS ? needS : job.need;
   const labor = laborOf(job, g), income = labor + job.need * M.price;
   const mat = Math.max(q, target) * M.price, short = q < target, over = q > target;
   const fee = short && !g.up.wagen ? COSTS.refill : 0;
@@ -1114,9 +1332,9 @@ function submitOrder() {
   const bonus = clean ? Math.round(labor * (g.up.meister ? 0.4 : 0.2)) : 0;
   const net = income - mat - fee + refund + bonus;
   const dr = clean ? 0.5 : (job.err >= 3 || job.solved > 0) ? -0.5 : 0;
-  const before = [2, 3, 4].filter(t => tierOpen(g, t));
+  const before = openTier(g);
   g.cash += net; g.ruf = clamp(g.ruf + dr, 0, 5); g.done++; if (clean) g.clean++;
-  const unlocked = [2, 3, 4].filter(t => tierOpen(g, t) && !before.includes(t));
+  const after = openTier(g), unlocked = [2, 3, 4, 5].filter(t => t > before && t <= after);
   S.settle = { title: job.title, labor, income, need: target, q, unit: M.unit, units: M.units, price: M.price, mat, fee, refund, bonus, costs: job.costs, profit: net - job.costs, net, dr, clean, err: job.err, solved: job.solved, short, over, unlocked, lager: !!g.up.lager, wagen: !!g.up.wagen };
   g.job = null; makeOffers(g); S.overlay = 'settle'; S.dirty = true; save();
   floatAt('+' + Math.round(net) + ' €', '#34c77b');
@@ -1197,14 +1415,14 @@ function renderBoard() {
   const offers = g.offers.map(j => `<article class="offer">
       <div class="thumb">${figSVG(j, { thumb: true })}<span class="tier">Stufe ${j.tier}</span></div>
       <div class="o-body"><h3>${esc(j.title)}</h3><p class="cust">${esc(j.cust)} · ${esc(MAT[j.mat].name)}</p>
-        <div class="tags">${j.tags.map(t => `<span class="chip ${/Pythagoras|Komma/.test(t) ? 'py' : t === 'Aussparung' ? 'neg' : ''}">${t}</span>`).join('')}</div>
+        <div class="tags">${j.tags.map(t => `<span class="chip ${/Pythagoras|Komma|Sonderwunsch/.test(t) ? 'py' : t === 'Aussparung' ? 'neg' : ''}">${t}</span>`).join('')}</div>
         <div class="o-foot"><div><small>Lohn</small><b>${eur(laborOf(j, g))}</b></div><div><small>Schritte</small><b>${j.steps}</b></div>
         <button class="btn primary" data-act="accept" data-id="${j.id}">Annehmen</button></div></div></article>`).join('');
-  const lockedTier = [2, 3, 4].find(t => !tierOpen(g, t));
-  const left = lockedTier ? TIER_JOBS[lockedTier] - g.done : 0;
+  const open = openTier(g), lockedTier = open < 5 ? open + 1 : null;
+  const needT = lockedTier ? tierNeed(g, lockedTier) : 0, left = Math.max(0, needT - g.done);
   const teaser = lockedTier ? `<article class="offer locked"><div class="thumb">${TIER_INFO[lockedTier]}</div>
-    <div class="o-body"><h3>Stufe ${lockedTier} gesperrt</h3><p class="cust">Wird nach ${TIER_JOBS[lockedTier]} erledigten Aufträgen freigeschaltet. Noch ${left} ${left === 1 ? 'Auftrag' : 'Aufträge'}.</p>
-    <div class="o-foot"><div><small>Erledigt</small><b>${g.done} / ${TIER_JOBS[lockedTier]}</b></div></div></div></article>` : '';
+    <div class="o-body"><h3>Stufe ${tierName(lockedTier)} gesperrt</h3><p class="cust">Wird nach ${needT} erledigten Aufträgen freigeschaltet. Noch ${left} ${left === 1 ? 'Auftrag' : 'Aufträge'}.</p>
+    <div class="o-foot"><div><small>Erledigt</small><b>${g.done} / ${needT}</b></div></div></div></article>` : '';
   return `<main class="page">
     <div class="page-head"><div><h1>Auftragsbörse</h1><p>Schwerere Aufträge bringen mehr Lohn. Fehlerfreie Arbeit bringt Bonus und Ruf, und guter Ruf erhöht jeden Lohn.</p></div>
     <div class="right"><button class="btn" data-act="reroll">Andere Angebote</button></div></div>
@@ -1212,7 +1430,8 @@ function renderBoard() {
 }
 
 function stepper(job) {
-  const order = ['cut', 'calc', 'total', 'order'], names = ['Zerlegen', 'Rechnen', 'Gesamt', 'Bestellen'], cur = order.indexOf(job.phase);
+  const order = job.extra ? ['cut', 'calc', 'total', 'extra', 'order'] : ['cut', 'calc', 'total', 'order'];
+  const names = job.extra ? ['Zerlegen', 'Rechnen', 'Gesamt', 'Sonderwunsch', 'Bestellen'] : ['Zerlegen', 'Rechnen', 'Gesamt', 'Bestellen'], cur = order.indexOf(job.phase);
   return `<div class="steps">${names.map((n, i) => `<span class="${i === cur ? 'on' : i < cur ? 'ok' : ''}">${n}</span>`).join('')}</div>`;
 }
 function keypad(unitTxt, comma, ok = 'Prüfen') {
@@ -1259,12 +1478,22 @@ function renderJob() {
       <div class="sumlist">${parts.map((p, i) => `<div class="${p.sign < 0 ? 'neg' : ''}"><span>A${i + 1} ${KINDS[p.kind]}</span><b>${p.sign < 0 ? '− ' : ''}${nf2(job.ps[i].val)} m²</b></div>`).join('')}</div>
       ${hintBox(hs)}${keypad('m²', true)}
       ${job.tot.hint < 3 ? `<button class="hintbtn ${job.tot.err >= 2 ? 'pulse' : ''}" data-act="thint">${HINT_LBL[job.tot.hint]}</button>` : ''}`;
+  } else if (job.phase === 'extra') {
+    const x = job.extra;
+    body = `<p class="intro"><b>Schritt 4: Sonderwunsch.</b> Deine Gesamtfläche: <b>${nf2(job.tot.val)} m²</b></p>
+      <div class="wish"><small>Sonderwunsch</small>${esc(x.text)}</div>
+      <p class="intro">Welche Fläche wird jetzt wirklich bearbeitet?</p>
+      ${hintBox(extraHints(job))}${keypad('m²', true)}
+      ${x.hint < 3 ? `<button class="hintbtn ${x.err >= 2 ? 'pulse' : ''}" data-act="xhint">${HINT_LBL[x.hint]}</button>` : ''}
+      <p class="note">Runde auf zwei Nachkommastellen.</p>`;
   } else if (job.phase === 'order') {
-    const M = MAT[job.mat], A = job.tot.val, hs = [];
+    const M = MAT[job.mat], A = orderArea(job), hs = [], step = job.extra ? 5 : 4;
     if (job.ord.hint >= 1) hs.push(`Rechne zuerst ${M.extra} % ${M.extraName} dazu: ${nf2(A)} m² · ${nf(1 + M.extra / 100)} = ${nf2(A * (1 + M.extra / 100))} m².`);
     if (job.ord.hint >= 2) hs.push(`${nf2(A * (1 + M.extra / 100))} : ${nf(M.cover)} = ${nf(A * (1 + M.extra / 100) / M.cover, 3)}. Es gibt nur ganze ${M.units}, also aufrunden.`);
-    body = `<p class="intro"><b>Schritt 4: Material bestellen.</b> Fläche: <b>${nf2(A)} m²</b></p>
-      <div class="matcard"><b>${M.name}</b><span>1 ${M.unit} reicht für ${nf(M.cover)} m² und kostet ${eur(M.price)}.</span><span>Plane ${M.extra} % ${M.extraName} ein. Es gibt nur ganze ${M.units}.</span></div>
+    /* Bei den ersten Aufträgen (Stufe 1, wie die Schnittlinien) steht der Rechenweg ausgeschrieben da */
+    const guide = job.guides ? `<ol class="howto"><li>${M.extra} % ${M.extraName} zur Fläche dazurechnen</li><li>durch ${nf(M.cover)} m² teilen (so viel schafft 1 ${M.unit})</li><li>aufrunden, es gibt nur ganze ${M.units}</li></ol>` : '';
+    body = `<p class="intro"><b>Schritt ${step}: Material bestellen.</b> Fläche: <b>${nf2(A)} m²</b></p>
+      <div class="matcard"><b>${M.name}</b><span>1 ${M.unit} reicht für ${nf(M.cover)} m² und kostet ${eur(M.price)}.</span><span>Rechne ${M.extra} % ${M.extraName} dazu, falls beim Arbeiten etwas danebengeht oder abgeschnitten wird. Es gibt nur ganze ${M.units}.</span>${guide}</div>
       <p class="note">Zu wenig bestellt: Nachlieferung kostet ${g.up.wagen ? '0 € (Lieferwagen)' : COSTS.refill + ' €'}. Zu viel bestellt: ${g.up.lager ? '80 % zurück (Lager)' : 'Restposten bezahlst du selbst'}.</p>
       ${hintBox(hs)}${keypad(M.units, false, 'Bestellen')}
       ${job.ord.hint < 2 ? `<button class="hintbtn" data-act="ohint">${HINT_LBL[job.ord.hint]}</button>` : ''}`;
@@ -1273,7 +1502,7 @@ function renderJob() {
     <section class="fig" id="fig"><div class="figwrap${S.fx.shakeFig ? ' shake' : ''}" style="position:absolute;inset:0">${figSVG(job)}</div>
       <div class="fig-tip">${tip}</div><div class="fig-note">Maße in Metern · Zeichnung maßstabsgetreu, Gitter nur zur Orientierung</div></section>
     <aside class="panel">
-      <div class="p-head"><small>${esc(job.cust)} · Stufe ${job.tier} · Lohn ${eur(laborOf(job, g))}</small><h2>${esc(job.title)}</h2>${job.phase === 'cut' ? `<p class="story">${esc(job.story)}</p>` : ''}${stepper(job)}</div>
+      <div class="p-head"><small>${esc(job.cust)} · Stufe ${job.tier} · Lohn ${eur(laborOf(job, g))}</small><h2>${esc(job.title)}</h2>${job.phase === 'cut' ? `<p class="story">${esc(job.story)}</p>${job.extra ? `<p class="story"><b>Sonderwunsch:</b> ${esc(job.extra.text)} Das rechnest du nach der Gesamtfläche ein.</p>` : ''}` : ''}${stepper(job)}</div>
       <div class="p-body">${body}</div>
       <div class="p-foot"><button class="link danger" data-act="abort">Auftrag abbrechen (−${COSTS.abort} €)</button><span class="muted small">Kosten bisher: ${eur(job.costs)}</span></div>
     </aside></main>`;
@@ -1321,6 +1550,7 @@ function renderTeacher() {
       <div class="form">
         <p class="intro">Du eröffnest einen Raum. Die Schüler treten mit dem Code bei und erfinden einen Firmennamen. Du startest die Runde, alle beginnen gleichzeitig mit ${START_CASH} €.</p>
         <label>Spieldauer <select id="f-min">${[10, 15, 20, 25, 30, 35, 40, 45, 60, 75, 90].map(x => `<option ${x === S.tMinutes ? 'selected' : ''} value="${x}">${x} Minuten</option>`).join('')}</select></label>
+        <p class="note" id="pace">${paceText(S.tMinutes)}</p>
         <label>Lehrer-PIN <input id="f-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN"></label>
         ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
         <button class="btn primary big" data-act="t-create" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Eröffne …' : 'Raum eröffnen'}</button>
@@ -1334,6 +1564,7 @@ function renderTeacher() {
       <div class="tstatus" id="tstatus">${stLabel}${S.offline ? ' · Verbindung unterbrochen' : ''}</div>
       <div class="ttimer" id="ttimer">${status === 'running' ? mmss(timeLeft()) : status === 'lobby' ? mmss(S.tMinutes * 60000) : '0:00'}</div>
       ${status !== 'running' ? `<label class="row" style="justify-content:center;font-weight:650">Dauer <select id="f-min" class="btn">${[10, 15, 20, 25, 30, 35, 40, 45, 60, 75, 90].map(x => `<option ${x === S.tMinutes ? 'selected' : ''} value="${x}">${x} Min.</option>`).join('')}</select></label>
+        <p class="note" id="pace" style="text-align:center">${paceText(S.tMinutes)}</p>
         <button class="btn primary big" data-act="t-start" ${S.busy ? 'disabled' : ''}>${status === 'lobby' ? 'Runde starten' : 'Neue Runde starten'}</button>` :
       `<button class="btn dark big" data-act="t-stop" ${S.busy ? 'disabled' : ''}>Runde jetzt beenden</button>`}
       <p class="note">Neue Runde: Alle Firmen starten wieder mit ${START_CASH} €. Mit ✕ entfernst du unpassende Firmennamen.</p>
@@ -1342,25 +1573,59 @@ function renderTeacher() {
     <section class="tcard"><h2>Rangliste · ${st ? st.players.length : 0} Firmen</h2>${lbRows(st ? st.players : [], { kick: true })}</section>
   </main>`;
 }
+function paceText(mins) {
+  const n = tierNeeds(mins), pct = t => Math.round(TIME_FRAC[t] * 100);
+  return `Tempo bei ${mins} Minuten: Stufe 2 nach ${n[2]}, Stufe 3 nach ${n[3]}, Stufe 4 nach ${n[4]}, Sonderwünsche nach ${n[5]} Aufträgen. Wer langsamer ist, rückt nach ${pct(2)}, ${pct(3)}, ${pct(4)} und ${pct(5)} % der Zeit eine Stufe auf.`;
+}
 function renderTeacherStatus() { const el = $('#tstatus'); if (el && S.offline && !/unterbrochen/.test(el.textContent)) el.textContent += ' · Verbindung unterbrochen'; }
 
+function tierLine(g) {
+  const n = tierNeeds(g && g.mins);
+  return `Stufe 2 nach ${n[2]} Aufträgen, Stufe 3 nach ${n[3]}, Meisteraufträge nach ${n[4]}, Sonderwünsche nach ${n[5]}`;
+}
+function introHTML() {
+  return `<div class="overlay"><div class="sheet rules intro-sheet">
+    <h2>Willkommen im Betrieb!</h2>
+    <p>Du bist Chefin oder Chef einer Handwerksfirma. Kunden bestellen Böden, Anstriche, Pflaster und mehr. Du rechnest aus, wie groß die Fläche ist, und bestellst das passende Material. Gut gerechnet heißt: viel Gewinn.</p>
+    <ol class="isteps">
+      <li><b>Auftrag annehmen.</b> Such dir ein Angebot aus. Schwerere Aufträge bringen mehr Lohn.</li>
+      <li><b>Zerlegen.</b> Tippe zwei Ecken an, dazwischen schneidest du. Zerlege die Fläche in Formen, die du berechnen kannst. Am Anfang sind die Schnittlinien schon vorgezeichnet.</li>
+      <li><b>Rechnen.</b> Wähle für jede Teilfläche die richtige Form. Rechne auf deinem Blatt und tippe nur das Ergebnis ein.</li>
+      <li><b>Gesamtfläche.</b> Alle Teilflächen zusammenzählen. Dunkle Aussparungen, zum Beispiel Fenster, ziehst du ab.</li>
+      <li><b>Material bestellen.</b> Material gibt es nur in ganzen Eimern, Paketen oder Rollen.</li>
+    </ol>
+    <div class="example"><small>Beispiel: Material bestellen</small>
+      Eine Wand hat <b>30 m²</b>. Ein Eimer Farbe reicht für <b>12 m²</b>. Weil immer etwas danebengeht, rechnest du <b>15 % Reserve</b> dazu.
+      <span class="calc">30 m² · 1,15 = 34,5 m²</span>
+      <span class="calc">34,5 m² : 12 m² = 2,875</span>
+      <span class="calc">Nur ganze Eimer, also aufrunden: <b>3 Eimer</b></span>
+      Bestellst du zu wenig, kostet die Nachlieferung extra. Zu viel Material zahlst du selbst.</div>
+    <h3>Geld und Ruf</h3>
+    <ul><li>Jeder Fehler kostet 10 €. Tipps kosten 5, 10 oder 25 €.</li>
+    <li>Ohne Fehler bekommst du einen Bonus und mehr Ruf. Mehr Ruf bringt mehr Lohn.</li>
+    <li>Mit jedem erledigten Auftrag wird es schwerer: Pythagoras, Kreise, Kommazahlen und am Ende Sonderwünsche der Kunden.</li></ul>
+    <button class="btn primary big" data-act="close">Los geht's</button></div></div>`;
+}
 function overlayHTML() {
+  if (S.overlay === 'intro') return introHTML();
   if (S.overlay === 'rules') return `<div class="overlay" data-act="close"><div class="sheet rules" data-stop>
     <h2>So funktioniert's</h2>
     <p>Du führst einen Handwerksbetrieb. Kunden schicken dir Grundrisse. Du berechnest die Fläche und bestellst das Material.</p>
     <h3>Ablauf eines Auftrags</h3>
     <ul><li><b>Zerlegen:</b> Tippe zwei Punkte an, dazwischen schneidest du. Am Ende sollen nur Flächen übrig sein, die du kennst.</li>
-    <li><b>Rechnen:</b> Bestimme die Form jeder Teilfläche und berechne sie. Fehlende Längen holst du dir oft mit dem Satz des Pythagoras.</li>
+    <li><b>Rechnen:</b> Bestimme die Form jeder Teilfläche und berechne sie. Fehlende Längen holst du dir oft mit dem Satz des Pythagoras, mal eine Kathete, mal die Hypotenuse.</li>
     <li><b>Gesamtfläche:</b> Teilflächen addieren, Aussparungen abziehen.</li>
-    <li><b>Bestellen:</b> Verschnitt dazurechnen, durch die Paketgröße teilen, aufrunden.</li></ul>
+    <li><b>Sonderwunsch</b> (ab Stufe 5): Einen Randstreifen in cm abziehen oder einen Prozent-Zuschlag dazurechnen.</li>
+    <li><b>Bestellen:</b> Verschnitt oder Reserve dazurechnen, durch die Menge pro Paket oder Eimer teilen, aufrunden. Beispiel: 30 m² Wand, 1 Eimer reicht für 12 m², 15 % Reserve: 30 · 1,15 = 34,5; 34,5 : 12 = 2,875, also 3 Eimer.</li></ul>
     <h3>Geld</h3>
     <ul><li>Der Kunde zahlt Lohn plus Material. Mehr Rechenschritte bringen mehr Lohn.</li>
     <li>Falsches Ergebnis: −10 € Nacharbeit. Falsche Form oder Fehlschnitt: −5 €. Tipps kosten 5, 10 oder 25 €.</li>
     <li>Zu wenig Material: Nachlieferung 60 €. Zu viel: Restposten.</li>
     <li>Fehlerfrei: 20 % Bonus und ein halber Stern Ruf. Jeder Stern über 1 bringt 10 % mehr Lohn. Viele Fehler kosten Ruf.</li>
-    <li>Neue Stufen: Stufe 2 nach 2 Aufträgen, Stufe 3 nach 4, Meisteraufträge nach 7. Je mehr du schaffst, desto öfter kommen Kommazahlen. Die werden besser bezahlt.</li>
+    <li>Neue Stufen: ${tierLine(G())}.${S.mode === 'round' ? ' Wer langsamer ist, bekommt im Lauf der Runde trotzdem schwerere Aufträge.' : ''} Ab Stufe 2 kommen Kommazahlen dazu, später immer öfter. Die werden besser bezahlt.</li>
+    <li>Pythagoras-Aufträge bringen einen Zuschlag, weil sie mehr Arbeit machen.</li>
     <li>Firmenwert = Konto plus 70 % deiner Investitionen. Danach richtet sich die Rangliste.</li></ul>
-    <h3>Rechnen</h3><p>Rechne auf deinem Blatt. Im Spiel tippst du nur die Ergebnisse ein. Runde auf zwei Nachkommastellen und rechne mit π ≈ 3,14. Wenn du mit Pythagoras eine Länge ausrechnest, runde sie auf zwei Nachkommastellen und rechne damit weiter.</p>
+    <h3>Rechnen</h3><p>Rechne auf deinem Blatt. Im Spiel tippst du nur die Ergebnisse ein. Runde auf zwei Nachkommastellen und rechne mit π ≈ 3,14. 100 cm = 1 m. Wenn du mit Pythagoras eine Länge ausrechnest, runde sie auf zwei Nachkommastellen und rechne damit weiter.</p>
     <button class="btn primary big" data-act="close">Los geht's</button></div></div>`;
   if (S.overlay === 'lb') return `<div class="overlay" data-act="close"><div class="sheet" data-stop><h2>Rangliste</h2>${lbRows(S.room ? S.room.players : [], { me: S.round && S.round.id })}<p class="note" style="margin-top:10px">Wird alle paar Sekunden aktualisiert.</p><button class="btn big" data-act="close" style="margin-top:12px">Schließen</button></div></div>`;
   if (S.overlay === 'settle' && S.settle) {
@@ -1379,7 +1644,7 @@ function overlayHTML() {
       <div class="profit"><span>Gewinn</span><b style="color:${z.profit >= 0 ? 'var(--green)' : 'var(--red)'}">${z.profit >= 0 ? '+' : ''}${eur(z.profit)}</b></div>
       <div class="verdict ${z.short || z.over ? 'warn' : 'good'}">${matTxt}</div>
       <div class="verdict ${verdict[0]}">${verdict[1]}</div>
-      ${z.unlocked.length ? `<div class="verdict good">Neu freigeschaltet: Aufträge der Stufe ${z.unlocked.join(' und ')}!</div>` : ''}
+      ${z.unlocked.length ? `<div class="verdict good">Neu freigeschaltet: Aufträge der Stufe ${z.unlocked.map(tierName).join(' und ')}!</div>` : ''}
       <button class="btn primary big" data-act="settle-ok" style="margin-top:8px">Zur Auftragsbörse</button></div></div>`;
   }
   return '';
@@ -1444,7 +1709,7 @@ function pressKey(k) {
   else if (S.input.length < 9) { const ci = S.input.indexOf(','); if (ci >= 0 && S.input.length - ci > 3) return; S.input = S.input === '0' ? k : S.input + k; }
   const d = $('#disp .dv'); if (d) d.innerHTML = S.input ? esc(S.input) : '<span class="ph">0</span>';
 }
-function enter() { const job = G().job; if (!job) return; if (job.phase === 'calc') submitPart(); else if (job.phase === 'total') submitTotal(); else if (job.phase === 'order') submitOrder(); }
+function enter() { const job = G().job; if (!job) return; if (job.phase === 'calc') submitPart(); else if (job.phase === 'total') submitTotal(); else if (job.phase === 'extra') submitExtra(); else if (job.phase === 'order') submitOrder(); }
 
 async function act(a, el) {
   const g = G();
@@ -1454,7 +1719,7 @@ async function act(a, el) {
     case 'close': S.overlay = null; break;
     case 'lb': S.overlay = 'lb'; break;
     case 'sound': S.sound = !S.sound; store(LS.sound, S.sound); if (S.sound) SFX.ok(); break;
-    case 'go-practice': S.mode = 'practice'; if (!S.practice) { S.practice = newGame(); makeOffers(S.practice); } S.screen = S.practice.job ? 'job' : 'board'; if (!S.practice.offers.length) makeOffers(S.practice); break;
+    case 'go-practice': S.mode = 'practice'; if (!S.practice) { S.practice = newGame(); makeOffers(S.practice); S.overlay = 'intro'; } S.screen = S.practice.job ? 'job' : 'board'; if (!S.practice.offers.length) makeOffers(S.practice); break;
     case 'go-join':
       if (S.round && S.round.code) { S.mode = 'round'; S.screen = 'wait'; poll(); break; }
       S.screen = 'join'; S.err = ''; S.form.code = S.form.code || new URLSearchParams(location.search).get('raum') || ''; break;
@@ -1489,14 +1754,15 @@ async function act(a, el) {
     case 'kind': chooseKind(el.dataset.k); return;
     case 'hint': partHint(); return;
     case 'thint': totalHint(); return;
+    case 'xhint': extraHint(); return;
     case 'ohint': pay(COSTS.hints[g.job.ord.hint]); g.job.ord.hint++; break;
     case 'key': SFX.tap(); pressKey(el.dataset.k); return;
     case 'enter': enter(); return;
     case 'settle-ok': S.overlay = null; S.settle = null; S.screen = 'board'; break;
     case 'buy': { const id = el.dataset.id, u = UP[id]; if (g.up[id] || g.cash < u.price) break; g.cash -= u.price; g.up[id] = true; S.dirty = true; SFX.coin(); floatAt('−' + u.price + ' €', '#ff7b6b');
-      if (id === 'werbung' && g.offers.length < 4) { const used = new Set(g.offers.map(o => o.tpl)); const l = TPL.filter(t => tierOpen(g, t.tier) && !used.has(t.id)); if (l.length) g.offers.push(buildJob(R.pick(l), g.done)); }
+      if (id === 'werbung' && g.offers.length < 4) { const used = new Set(g.offers.map(o => o.tpl)); const l = TPL.filter(t => tierOpen(g, t.tier) && !used.has(t.id)); if (l.length) g.offers.push(buildJob(R.pick(l), g)); }
       toast(`${u.name} gekauft.`, 'good'); break; }
-    case 'reset-practice': if (!confirm('Training wirklich neu starten? Dein Spielstand geht verloren.')) return; S.practice = newGame(); makeOffers(S.practice); S.screen = 'board'; break;
+    case 'reset-practice': if (!confirm('Training wirklich neu starten? Dein Spielstand geht verloren.')) return; S.practice = newGame(); makeOffers(S.practice); S.screen = 'board'; S.overlay = 'intro'; break;
     case 'go-teacher': S.screen = 'teacher'; S.err = ''; S.mode = null; teacherPoll(); break;
     case 't-exit': history.replaceState(null, '', location.pathname); S.screen = 'start'; S.err = ''; break;
     case 't-create': {
@@ -1533,7 +1799,7 @@ document.addEventListener('click', e => {
   if (el.disabled) return;
   ac(); act(el.dataset.act, el);
 });
-document.addEventListener('change', e => { if (e.target.id === 'f-min') { S.tMinutes = +e.target.value; tick(); } });
+document.addEventListener('change', e => { if (e.target.id === 'f-min') { S.tMinutes = +e.target.value; tick(); const p = $('#pace'); if (p) p.textContent = paceText(S.tMinutes); } });
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && S.screen === 'join') act('join'); return; }
   if (S.overlay) { if (e.key === 'Escape' && S.overlay !== 'settle') { S.overlay = null; render(); } else if (e.key === 'Enter' && S.overlay === 'settle') act('settle-ok'); return; }
