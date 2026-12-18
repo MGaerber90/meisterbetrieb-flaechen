@@ -788,9 +788,9 @@ function decChance(g) {
 /* Verschnitt bzw. Reserve in Prozent gibt es erst bei Aufträgen der Stufe 4 und 5 */
 const matX = job => job.tier >= 4 ? MAT[job.mat].extra : 0;
 /* g: Spielstand (für Tempo und Zahlen), special: Auftrag bekommt einen Sonderwunsch (Stufe 5) */
-function buildJob(tpl, g = null, special = false, forceDec) {
+function buildJob(tpl, g = null, special = false, forceDec, numLv) {
   DEC = forceDec ?? R.chance(decChance(g));
-  NUMLV = g ? Math.min(3, openTier(g)) : 3;
+  NUMLV = numLv ?? (g ? Math.min(3, openTier(g)) : 3);
   const cust = R.pick(NAMES), s = tpl.make(cust);
   const job = Object.assign({ id: uid(), tpl: tpl.id, tier: tpl.tier, mat: tpl.mat, cust, dec: DEC }, s);
   DEC = false; NUMLV = 3;
@@ -909,12 +909,23 @@ const TIERS = [1, 2, 3, 4, 5];
 const TIER_INFO = { 2: 'Pythagoras, Halb- und Viertelkreise, Trapeze', 3: 'Aussparungen abziehen, Vielecke, Kommazahlen', 4: 'Meisteraufträge und Verschnitt in Prozent', 5: 'Sonderwünsche: Randstreifen in cm, Prozent-Zuschläge' };
 const tierName = t => t === 5 ? '5 (Sonderwünsche)' : String(t);
 
-function makeOffers(g) {
+/* reroll: Schüler hat "Andere Angebote" gedrückt, vermutlich war alles zu schwer */
+function makeOffers(g, reroll = false) {
   const n = g.up.werbung ? 4 : 3, open = openTier(g), top = Math.min(open, 4), special = open >= 5, used = new Set(), offers = [];
   const pool = TPL.filter(t => t.tier <= top);
   const draw = cond => { const l = pool.filter(t => !used.has(t.id) && cond(t)); if (!l.length) return null; const w = l.flatMap(t => t.tier === top ? [t, t, t] : t.tier === top - 1 ? [t, t] : [t]); const t = R.pick(w); used.add(t.id); return t; };
   /* Mindestens ein Angebot aus der höchsten Stufe; ab Stufe 5 trägt es immer einen Sonderwunsch */
   const first = draw(t => t.tier === top); if (first) offers.push(buildJob(first, g, special));
+  /* Ab Stufe 3: immer auch eine sichere Nummer aus Stufe 1 oder 2, mit einfachen Zahlen und ohne Prozente.
+     Nach "Andere Angebote" sogar zwei. So kann jeder zwischen Risiko und Sicherheit wählen. */
+  if (open >= 3) {
+    const safeN = reroll ? 2 : 1;
+    for (let i = 0; i < safeN && offers.length < n; i++) {
+      const l = TPL.filter(t => t.tier <= 2 && !used.has(t.id)); if (!l.length) break;
+      const t = R.pick(l.flatMap(x => x.tier === 2 ? [x, x] : [x])); used.add(t.id);
+      const job = buildJob(t, g, false, false, t.tier); job.safe = true; job.tags.unshift('Sichere Nummer'); offers.push(job);
+    }
+  }
   while (offers.length < n) { const t = draw(() => true); if (!t) break; offers.push(buildJob(t, g, special && t.tier >= 3 && R.chance(0.5))); }
   g.offers = offers;
 }
@@ -1431,7 +1442,7 @@ function renderBoard() {
   const offers = g.offers.map(j => `<article class="offer">
       <div class="thumb">${figSVG(j, { thumb: true })}<span class="tier">Stufe ${j.tier}</span></div>
       <div class="o-body"><h3>${esc(j.title)}</h3><p class="cust">${esc(j.cust)} · ${esc(MAT[j.mat].name)}</p>
-        <div class="tags">${j.tags.map(t => `<span class="chip ${/Pythagoras|Komma|Sonderwunsch|%/.test(t) ? 'py' : t === 'Aussparung' ? 'neg' : ''}">${t}</span>`).join('')}</div>
+        <div class="tags">${j.tags.map(t => `<span class="chip ${t === 'Sichere Nummer' ? 'ok' : /Pythagoras|Komma|Sonderwunsch|%/.test(t) ? 'py' : t === 'Aussparung' ? 'neg' : ''}">${t}</span>`).join('')}</div>
         <div class="o-foot"><div><small>Lohn</small><b>${eur(laborOf(j, g))}</b></div><div><small>Schritte</small><b>${j.steps}</b></div>
         <button class="btn primary" data-act="accept" data-id="${j.id}">Annehmen</button></div></div></article>`).join('');
   const open = openTier(g), lockedTier = open < 5 ? open + 1 : null;
@@ -1645,6 +1656,7 @@ function overlayHTML() {
     <li>Fehlerfrei: 20 % Bonus und ein halber Stern Ruf. Jeder Stern über 1 bringt 10 % mehr Lohn. Viele Fehler kosten Ruf.</li>
     <li>Neue Stufen: ${tierLine(G())}.${S.mode === 'round' ? ' Wer langsamer ist, bekommt im Lauf der Runde trotzdem schwerere Aufträge.' : ''} Auf Stufe 1 gibt es nur ganze Zahlen, ab Stufe 2 auch halbe Meter, ab Stufe 3 Kommazahlen, später immer öfter. Die werden besser bezahlt.</li>
     <li>Pythagoras-Aufträge bringen einen Zuschlag, weil sie mehr Arbeit machen.</li>
+    <li>Ab Stufe 3 ist immer auch eine "Sichere Nummer" dabei: ein leichter Auftrag mit weniger Lohn. Nach "Andere Angebote" sind es zwei. Du entscheidest: Risiko oder sicher.</li>
     <li>Firmenwert = Konto plus 70 % deiner Investitionen. Danach richtet sich die Rangliste.</li></ul>
     <h3>Rechnen</h3><p>Rechne auf deinem Blatt. Im Spiel tippst du nur die Ergebnisse ein. Runde auf zwei Nachkommastellen und rechne mit π ≈ 3,14. 100 cm = 1 m. Wenn du mit Pythagoras eine Länge ausrechnest, runde sie auf zwei Nachkommastellen und rechne damit weiter.</p>
     <button class="btn primary big" data-act="close">Los geht's</button></div></div>`;
@@ -1759,7 +1771,7 @@ async function act(a, el) {
     case 'board': S.screen = 'board'; break;
     case 'tojob': S.screen = 'job'; break;
     case 'shop': S.screen = 'shop'; break;
-    case 'reroll': makeOffers(g); SFX.tap(); break;
+    case 'reroll': makeOffers(g, true); SFX.tap(); break;
     case 'accept': {
       const j = g.offers.find(o => o.id === el.dataset.id); if (!j) break;
       g.job = j; g.offers = g.offers.filter(o => o !== j); S.screen = 'job'; S.input = ''; S.cutStart = null; SFX.tap();
