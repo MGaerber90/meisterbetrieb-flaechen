@@ -342,6 +342,11 @@ function tierNeeds(mins) {
 }
 const PY_BONUS = 70, HOLE_BONUS = 30, PCT_BONUS = 40, EXTRA_BONUS = 80;
 const COSTS = { wrong: 10, kind: 5, miscut: 5, abort: 40, refill: 60, cutHint: 10, hints: [5, 10, 25] };
+/* Schutz vor Totalabsturz: Restposten kosten höchstens OVER_CAP (den Rest nimmt der Händler zurück),
+   und das Konto fällt nie unter CASH_MIN (Dispo der Bank). So bleibt jeder im Spiel. */
+const OVER_CAP = 150, CASH_MIN = -200;
+/* Abwechslung: so viele zuletzt gespielte Vorlagen werden vorerst nicht wieder angeboten */
+const RECENT_N = 3;
 const COLORS = ['#f4c542', '#58c4b0', '#f2876a', '#a68ae6', '#86c95f', '#69aef0', '#f29ac0'];
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -527,6 +532,19 @@ function pKite(pts, e, f, o = {}) {
     sol: `A = ${nf(e)} · ${nf(f)} : 2 = ${nf2(e * f / 2)} m²`, traps: [{ v: e * f, msg: 'Beim Drachen musst du e · f noch durch 2 teilen.' }], sign: o.sign || 1
   });
 }
+function pRhomb(pts, e, f, o = {}) {
+  return mk('raute', pts, e * f / 2, {
+    accept: ['raute', 'drachen'],
+    h1: 'Raute: A = e · f : 2. e und f sind die beiden Diagonalen, sie stehen senkrecht aufeinander.' + (o.et || o.ft ? ' Die Diagonalen setzen sich aus zwei gleich langen Stücken zusammen.' : ''),
+    h2: `e = ${o.et || m(e)}, f = ${o.ft || m(f)}. A = ${nf(e)} · ${nf(f)} : 2 = ?`,
+    sol: `A = ${nf(e)} · ${nf(f)} : 2 = ${nf2(e * f / 2)} m²`, traps: [{ v: e * f, msg: 'Bei der Raute musst du e · f noch durch 2 teilen.' }], sign: o.sign || 1
+  });
+}
+/* Großes regelmäßiges n-Eck mit der Grundseite unten. Liefert Ecken, Mittelpunkt und hₐ (gerundet) */
+function bigPoly(n, a) {
+  const ap = a / (2 * Math.tan(Math.PI / n)), pts = regPoly(P(0, 0), P(a, 0), n, 1);
+  return { pts, C: P(a / 2, ap), ap, ha: r2(ap), r: r2(a / (2 * Math.sin(Math.PI / n))) };
+}
 function pReg(pts, n, a, ha, o = {}) {
   const t = a * ha / 2;
   const [h1, h2] = withPy(o, `Regelmäßiges ${n}-Eck: Es besteht aus ${n} gleichen Bestimmungsdreiecken (eins ist gestrichelt). A = n · a · hₐ : 2.` + (o.note || ''),
@@ -558,7 +576,8 @@ const MAT = {
   segel: { name: 'Segeltuch', unit: 'Stoffbahn', units: 'Stoffbahnen', cover: 6, extra: 5, price: 45, extraName: 'Verschnitt' },
   matten: { name: 'Fallschutzmatten', unit: 'Paket', units: 'Pakete', cover: 4, extra: 5, price: 85, extraName: 'Verschnitt' },
   dielen: { name: 'Holzdielen', unit: 'Paket', units: 'Pakete', cover: 3, extra: 10, price: 70, extraName: 'Verschnitt' },
-  bahnen: { name: 'Dachbahnen', unit: 'Rolle', units: 'Rollen', cover: 5, extra: 10, price: 48, extraName: 'Überlappung' }
+  bahnen: { name: 'Dachbahnen', unit: 'Rolle', units: 'Rollen', cover: 5, extra: 10, price: 48, extraName: 'Überlappung' },
+  tartan: { name: 'Kunststoffbelag', unit: 'Rolle', units: 'Rollen', cover: 10, extra: 10, price: 95, extraName: 'Verschnitt' }
 };
 /* x: Verschnitt/Reserve in Prozent (0 auf den ersten Stufen) */
 const packs = (A, M, x = 0) => Math.max(1, Math.ceil(A * (1 + x / 100) / M.cover - 1e-9));
@@ -726,6 +745,97 @@ const TPL = [
       holes: [pRect(dx, 0, dw, dh, { sign: -1 }), pSemi(P(dx, dh), P(r2(dx + dw), dh), 1, { sign: -1, dt: `${m(dw)} (so breit wie die Tür)` }), pRect(wx, wy, ww, wh, { sign: -1 })],
       dims: [Dm(P(0, 0), P(W, 0), m(W), { off: 74 }), Dm(P(0, 0), P(0, H)), Lb(P(0, H), P(k, H + hg), m(cc)), Dm(P(dx, 0), P(dx + dw, 0), m(dw), { off: 26 }), Dm(P(dx + dw, 0), P(dx + dw, dh), m(dh), { off: 20 }), Tx(P(wx + ww / 2, wy + wh / 2), `${nf(ww)} m × ${nf(wh)} m`)] };
   } },
+  /* ---- Neue Vorlagen (Dezember 2026): mehr Abwechslung auf allen Stufen ---- */
+  { id: 'tform', tier: 1, mat: 'laminat', make(c) {
+    const W = V([7, 8, 9, 10], [7.5, 8.4, 9.6]), H1 = V([3, 4], [3.5, 3.75]), w = V([3, 4], [3.2, 3.6]), H2 = V([2, 3, 4], [2.5, 3.2]);
+    const s = pickT(easy([1, 1.5, 2, 2.5, 3]), x => W - x - w >= 1 && x <= W / 2 - 0.5), rest = r2(W - s - w), Ht = r2(H1 + H2);
+    const A = P(s, H1), B = P(r2(s + w), H1);
+    return { title: 'Laminat für den Jugendraum', story: `${c} lässt einen Jugendraum in T-Form mit Laminat auslegen. Du kannst auf zwei Wegen zerlegen.`,
+      decomps: [
+        { cuts: [[A, B]], parts: [pRect(0, 0, W, H1), pRect(s, H1, w, H2)] },
+        { cuts: [[A, P(s, 0)], [B, P(r2(s + w), 0)]], parts: [pRect(0, 0, s, H1), pRect(s, 0, w, Ht, { ht: `${m(H1)} + ${m(H2)} = ${m(Ht)}` }), pRect(r2(s + w), 0, rest, H1, { wt: `${m(W)} − ${m(s)} − ${m(w)} = ${m(rest)}` })] }],
+      holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H1)), Dm(P(0, H1), A, m(s), { sh: P(0, -0.5) }), Dm(P(s, Ht), P(r2(s + w), Ht)), Dm(A, P(s, Ht))] };
+  } },
+  { id: 'pultdach', tier: 1, mat: 'farbe', make(c) {
+    const W = V([4, 5, 6], [4.5, 5.4]), H = V([2, 3], [2.2, 2.6]), hp = V([1, 2], [1.2, 1.4]), Ht = r2(H + hp);
+    const A = P(0, 0), B = P(W, 0), C = P(W, H), D = P(0, Ht), E = P(0, H);
+    return { title: 'Gartenhaus mit Pultdach', story: `${c} lässt die Seitenwand vom Gartenhaus streichen. Das Dach ist ein Pultdach: Es fällt nach rechts schräg ab.`,
+      decomps: [
+        { cuts: [[E, C]], parts: [pRect(0, 0, W, H), pTri([E, C, D], W, hp, { right: true, ht: `${m(Ht)} − ${m(H)} = ${m(hp)}` })] },
+        { cuts: [], parts: [pTrap([A, B, C, D], Ht, H, W, { at: m(Ht), ct: m(H), ht: `${m(W)} (Abstand der parallelen Seiten)`, note: ' Dieses Trapez liegt auf der Seite: Die parallelen Seiten stehen senkrecht.' })] }],
+      holes: [], dims: [Dm(A, B), Dm(A, D), Dm(B, C)] };
+  } },
+  { id: 'parkstreifen', tier: 1, mat: 'pflaster', make(c) {
+    const W = V([5, 6, 7], [5.5, 6.4]), H = V([3, 4, 5], [3.5, 4.2]), t1 = V([1, 2], [1.4, 1.5]); let t2 = V([2, 3], [2.5, 2.25]); if (t2 === t1) t2 = r2(t2 + 1);
+    const a = r2(t1 + W + t2), A = P(0, 0), E = P(t1, 0), F = P(r2(t1 + W), 0), B = P(a, 0), C = P(r2(t1 + W), H), D = P(t1, H);
+    const ht = `${m(H)} (so tief wie der Parkplatz)`;
+    return { title: 'Parkplatz mit schrägen Enden', story: `${c} lässt vor dem Haus einen Parkplatz pflastern. Links und rechts laufen die Enden schräg zu.`,
+      decomps: [
+        { cuts: [[D, E], [C, F]], parts: [pTri([A, E, D], t1, H, { right: true, ht }), pRect(t1, 0, W, H), pTri([F, B, C], t2, H, { right: true, ht })] },
+        { cuts: [], parts: [pTrap([A, B, C, D], a, W, H, { at: `${m(t1)} + ${m(W)} + ${m(t2)} = ${m(a)}`, ct: `${m(W)} (oben)` })] }],
+      holes: [], dims: [Dm(A, E, m(t1)), Dm(E, F), Dm(F, B, m(t2)), Dm(D, C), Hd(P(r2(t1 + W / 2), 0), P(r2(t1 + W / 2), H))] };
+  } },
+  { id: 'mansarde', tier: 2, mat: 'farbe', make(c) {
+    const W = V([6, 7, 8], [6.5, 7.4]), H = V([3, 3.5], [3.2, 3.4]), usePy = R.chance(0.5);
+    let u, h, s;
+    if (usePy) [u, h, s] = pyth([[1.5, 2, 2.5], [2, 1.5, 2.5], [1.2, 1.6, 2], [0.9, 1.2, 1.5], [1.8, 2.4, 3]], [1.2, 1.5, 1.8], [0.6, 0.9, 1.1]);
+    else { u = V([1, 1.5], [1.2, 1.4]); h = V([2, 2.5], [1.8, 2.2]); }
+    const cc = r2(W - 2 * u), H2 = r2(H + h), A = P(0, H), B = P(W, H), Cq = P(r2(W - u), H2), Dq = P(u, H2), E = P(u, H), F = P(r2(W - u), H);
+    const ut = `(${m(W)} − ${m(cc)}) : 2 = ${m(u)}`;
+    const py = usePy ? { c: s, k: u, kt: ut, name: 'h', label: 'Die Höhe h des Dachs' } : null;
+    return { title: usePy ? 'Mansarddach (nur Schräge gemessen)' : 'Hauswand mit Mansarddach', story: `${c} lässt die Giebelseite streichen. Oben sitzt ein Mansarddach, dort wird die Wand schmaler.` + (usePy ? ' Gemessen wurde nur die schräge Dachkante.' : ''),
+      decomps: [
+        { cuts: [[A, B]], parts: [pRect(0, 0, W, H), pTrap([A, B, Cq, Dq], W, cc, h, { at: `${m(W)} (so breit wie die Wand)`, py })] },
+        { cuts: [[A, B], [E, Dq], [F, Cq]], parts: [pRect(0, 0, W, H), pTri([A, E, Dq], u, h, { right: true, gt: ut, py }), pRect(u, H, cc, h, { ht: usePy ? 'h (mit Pythagoras)' : null, py }), pTri([F, B, Cq], u, h, { right: true, gt: ut, py })] }],
+      holes: [], dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), A), Dm(Dq, Cq), usePy ? Lb(B, Cq, m(s)) : null, usePy ? Hq(P(W / 2, H), P(W / 2, H2), 'h') : Hd(P(W / 2, H), P(W / 2, H2))].filter(Boolean) };
+  } },
+  { id: 'kitabogen', tier: 2, mat: 'matten', make(c) {
+    const a = V([6, 7, 8], [6.5, 7.5]), cc = V([3, 4], [3.5, 3.2]), h = V([2, 3], [2.5, 2.4]);
+    const p = pickT(easy([1, 1.5, 2]), x => x + cc <= a - 1);
+    const A = P(0, 0), B = P(a, 0), C = P(r2(p + cc), h), D = P(p, h), hx = r2(p + cc * 0.2);
+    return { title: 'Spielfläche mit Bogen', story: `${c} braucht Fallschutzmatten für eine Spielfläche. Sie ist ein Trapez, oben schließt ein Halbkreis an.`,
+      decomps: [{ cuts: [[D, C]], parts: [pTrap([A, B, C, D], a, cc, h), pSemi(D, C, 1, { dt: `${m(cc)} (so lang wie die obere Trapezseite)` })] }],
+      holes: [], dims: [Dm(A, B), Dm(D, C, m(cc), { sh: P(0, -0.45) }), Hd(P(hx, 0), P(hx, h))] };
+  } },
+  { id: 'vieleckplatz', tier: 3, mat: 'pflaster', make(c) {
+    const n = R.pick([5, 6, 8]), a = n === 5 ? V([3, 4], [3.4, 3.8]) : n === 6 ? V([3, 4, 5], [3.5, 4.4]) : V([2, 2.5, 3], [2.2, 2.6]);
+    const { pts, C, ha } = bigPoly(n, a), nm = { 5: 'Fünfeck', 6: 'Sechseck', 8: 'Achteck' }[n];
+    const v = R.pick([
+      { mat: 'pflaster', title: `${nm}-Platz im Stadtpark`, story: `Die Gemeinde lässt im Stadtpark einen Platz pflastern, ${c} hat den Auftrag vermittelt. Der Platz ist ein großes regelmäßiges ${nm}.` },
+      { mat: 'rasen', title: `Verkehrsinsel als ${nm}`, story: `Auf der Verkehrsinsel vor dem Haus von ${c} kommt Rollrasen hin. Von oben gesehen ist die Insel ein regelmäßiges ${nm}.` },
+      { mat: 'dielen', title: `Holzdeck als ${nm}`, story: `${c} baut im Garten ein Holzdeck in Form eines regelmäßigen ${nm}s.` }]);
+    return Object.assign(v, { decomps: [{ cuts: [], parts: [pReg(pts, n, a, ha)] }], holes: [],
+      dims: [Lb(pts[0], pts[1], m(a)), Tr([C, pts[0], pts[1]]), Hd(mid(pts[0], pts[1]), C, m(ha)), Dt(C)] });
+  } },
+  { id: 'vieleckloch', tier: 3, mat: 'pflaster', make(c) {
+    const v = R.int(0, 2);
+    if (v === 0) {
+      const a = V([4, 5], [4.4, 4.8]), { pts, C, ha, ap } = bigPoly(6, a), w = V([1.5, 2], [1.6, 1.8]), h = V([1, 1.5], [1.2, 1.4]), x = r2(a / 2 - w / 2), y = r2(1.25 * ap);
+      return { title: 'Sechseck-Platz mit Kiosk', story: `${c} lässt einen Platz pflastern. Er ist ein großes regelmäßiges Sechseck. Wo der Kiosk steht, kommt kein Pflaster hin.`,
+        decomps: [{ cuts: [], parts: [pReg(pts, 6, a, ha)] }], holes: [pRect(x, y, w, h, { sign: -1 })],
+        dims: [Lb(pts[0], pts[1], m(a)), Tr([C, pts[0], pts[1]]), Hd(mid(pts[0], pts[1]), C, m(ha)), Dt(C), Tx(P(a / 2, y + h / 2), `${nf(w)} m × ${nf(h)} m`)] };
+    }
+    if (v === 1) {
+      const a = V([4, 5], [4.4, 4.8]), { pts, C, ha, ap } = bigPoly(6, a), d = V([2, 2.5, 3], [2.2, 2.6]), y = 2 * ap, p1 = P(a / 2 + d / 2, y), p2 = P(a / 2 - d / 2, y);
+      return { title: 'Sechseck-Terrasse mit Beet', mat: 'dielen', story: `${c} bekommt eine Terrasse aus Holzdielen in Form eines großen regelmäßigen Sechsecks. Oben an der Kante bleibt ein halbrundes Blumenbeet frei.`,
+        decomps: [{ cuts: [], parts: [pReg(pts, 6, a, ha)] }], holes: [pSemi(p1, p2, 1, { sign: -1 })],
+        dims: [Lb(pts[0], pts[1], m(a)), Tr([C, pts[0], pts[1]]), Hd(mid(pts[0], pts[1]), C, m(ha)), Dt(C), Dm(p2, p1, m(d))] };
+    }
+    const a = V([2.5, 3], [2.6, 2.8]), { pts, C, ha, ap } = bigPoly(8, a), s = V([1, 1.5], [1.2, 1.4]), x = r2(a / 2 - s / 2), y = r2(1.35 * ap);
+    return { title: 'Achteck-Tanzfläche mit Podest', mat: 'parkett', story: `${c} lässt eine Tanzfläche aus Parkett verlegen. Sie ist ein großes regelmäßiges Achteck. Auf dem quadratischen Podest für die Band kommt kein Parkett hin.`,
+      decomps: [{ cuts: [], parts: [pReg(pts, 8, a, ha)] }], holes: [pRect(x, y, s, s, { sign: -1 })],
+      dims: [Lb(pts[0], pts[1], m(a)), Tr([C, pts[0], pts[1]]), Hd(mid(pts[0], pts[1]), C, m(ha)), Dt(C), Tx(P(a / 2, y + s / 2), `${nf(s)} m × ${nf(s)} m`)] };
+  } },
+  { id: 'rautenbeet', tier: 3, mat: 'rasen', make(c) {
+    const W = V([7, 8, 9], [7.5, 8.4]), H = V([4, 5], [4.5, 4.4]), e2 = V([1.5, 2], [1.6, 1.8]), f2 = V([1, 1.5], [1.2, 1.4]);
+    const e = r2(2 * e2), f = r2(2 * f2), M = P(W / 2, H / 2), L = P(W / 2 - e2, H / 2), Rr = P(W / 2 + e2, H / 2), T = P(W / 2, H / 2 + f2), B = P(W / 2, H / 2 - f2);
+    const semi = R.chance(0.5), parts = [pRect(0, 0, W, H)];
+    if (semi) parts.push(pSemi(P(W, 0), P(W, H), -1, { dt: `${m(H)} (so breit wie die Wiese)` }));
+    return { title: semi ? 'Parkwiese mit Rundung und Rautenbeet' : 'Wiese mit Rautenbeet', story: `${c} lässt Rollrasen verlegen. In der Mitte liegt ein Blumenbeet in Rautenform, dort kommt kein Rasen hin.` + (semi ? ' Rechts endet die Wiese halbrund.' : ''),
+      decomps: [{ cuts: semi ? [[P(W, 0), P(W, H)]] : [], parts }],
+      holes: [pRhomb([L, B, Rr, T], e, f, { sign: -1, et: `${m(e2)} + ${m(e2)} = ${m(e)}`, ft: `${m(f2)} + ${m(f2)} = ${m(f)}` })],
+      dims: [Dm(P(0, 0), P(W, 0)), Dm(P(0, 0), P(0, H)), Dm(L, M, m(e2), { off: 0 }), Dm(M, Rr, m(e2), { off: 0 }), Hd(M, T), Hd(M, B)] };
+  } },
   /* ---- Stufe 4: Meisteraufträge ---- */
   { id: 'dach', tier: 4, mat: 'bahnen', make(c) {
     const a = V([8, 9, 10], [8.4, 9.6]);
@@ -758,6 +868,23 @@ const TPL = [
     return { title: 'Achteck-Pavillon mit Treppe', story: `Meisterauftrag! ${c} bekommt einen achteckigen Pavillon mit Holzboden. Davor liegt eine breite Treppe in Trapezform.`,
       decomps: [{ cuts: [[P(0, 0), P(a, 0)]], parts: [pReg(oct, 8, a, ha, { py }), pTrap([P(-e, -ht), P(r2(a + e), -ht), P(a, 0), P(0, 0)], bw, a, ht, { ct: `${m(a)} (so lang wie eine Achteckseite)` })] }],
       holes: [], dims: [Dm(P(-e, -ht), P(r2(a + e), -ht)), Dm(P(r2(a + e), -ht), P(r2(a + e), 0), m(ht), { off: 30 }), Lb(oct[2], oct[3], m(a)), Tr([Cc, oct[4], oct[5]]), Hq(mid(oct[4], oct[5]), Cc, 'hₐ'), Tr([Cc, oct[2]]), Tx(mid(Cc, oct[2]), 'r = ' + m(r)), Dt(Cc)] };
+  } },
+  { id: 'marktplatz', tier: 4, mat: 'pflaster', make(c) {
+    const a = V([4, 5], [4.4, 4.6]), { pts, C, ap } = bigPoly(6, a), a2 = r2(a / 2), ha = sqrtR(a, a2), Ls = V([2, 3], [2.5, 2.8]), zw = V([2, 2.5], [2.2]);
+    const s = V([1, 1.5], [1.2, 1.4]), hx = r2(a / 2 - s / 2), hy = r2(0.3 * ap), zx = r2((a - zw) / 2), zr = r2(zx + zw);
+    const py = { c: a, ct: `${m(a)} (Mitte bis Ecke)`, k: a2, kt: `${m(a)} : 2 = ${m(a2)}`, name: 'hₐ', label: 'Die Höhe hₐ des Bestimmungsdreiecks' };
+    return { title: 'Marktplatz mit Brunnen und Zufahrt', story: `Meisterauftrag! ${c} lässt den Marktplatz pflastern: ein großes regelmäßiges Sechseck mit einer Zufahrt. Unter dem quadratischen Brunnen kommt kein Pflaster hin. Wie hoch die Bestimmungsdreiecke sind, hat keiner gemessen.`,
+      decomps: [{ cuts: [[P(zx, 0), P(zr, 0)]], parts: [pReg(pts, 6, a, ha, { py, note: ' Beim Sechseck sind die Bestimmungsdreiecke gleichseitig: Auch die Strecke von der Mitte zur Ecke ist a lang.' }), pRect(zx, -Ls, zw, Ls)] }],
+      holes: [pRect(hx, hy, s, s, { sign: -1 })],
+      dims: [Lb(pts[3], pts[4], m(a)), Tr([C, pts[3], pts[4]]), Hq(mid(pts[3], pts[4]), C, 'hₐ'), Tr([C, pts[2]]), Tx(mid(C, pts[2]), 'r = ' + m(a)), Dt(C), Dm(P(zx, -Ls), P(zr, -Ls)), Dm(P(zr, -Ls), P(zr, 0), m(Ls)), Tx(P(a / 2, hy + s / 2), `${nf(s)} m × ${nf(s)} m`)] };
+  } },
+  { id: 'laufbahn', tier: 4, mat: 'tartan', make(c) {
+    const L = V([8, 10, 12], [9.5, 10.4]), D = V([6, 7, 8], [6.4, 7.2]), w = V([1, 1.5], [1.2, 1.25]), d = r2(D - 2 * w), wd = r2(w + d);
+    const note = ' Tipp: Zwei gleiche Halbkreise ergeben zusammen einen ganzen Kreis.', ins = `${m(d)} (Innenfeld)`;
+    return { title: 'Laufbahn um das Rasenfeld', story: `Meisterauftrag! ${c} bekommt eine Laufbahn aus Kunststoffbelag. Sie läuft rund um ein Rasenfeld, das ausgespart wird. Beide Enden sind halbrund.`,
+      decomps: [{ cuts: [[P(0, 0), P(0, D)], [P(L, 0), P(L, D)]], parts: [pRect(0, 0, L, D), pSemi(P(0, 0), P(0, D), 1, { note }), pSemi(P(L, D), P(L, 0), 1, { note })] }],
+      holes: [pRect(0, w, L, d, { sign: -1, wt: `${m(L)} (so lang wie außen)` }), pSemi(P(0, w), P(0, wd), 1, { sign: -1, dt: ins, note }), pSemi(P(L, wd), P(L, w), 1, { sign: -1, dt: ins, note })],
+      dims: [Dm(P(0, 0), P(L, 0)), Dm(P(0, 0), P(0, D), m(D), { sh: P(0.45, 0) }), Dm(P(L, w), P(L, wd), m(d), { sh: P(-0.45, 0) })] };
   } }
 ];
 function hof(c, py) {
@@ -911,23 +1038,44 @@ const TIER_INFO = { 2: 'Pythagoras, Halb- und Viertelkreise, Trapeze', 3: 'Aussp
 const tierName = t => t === 5 ? '5 (Sonderwünsche)' : String(t);
 
 /* reroll: Schüler hat "Andere Angebote" gedrückt, vermutlich war alles zu schwer */
+/* Gespielte (oder abgebrochene) Aufträge merken: Vorlage und Zahlen-Fingerabdruck */
+const jobSig = job => job.tpl + ':' + r1(job.area);
+function remember(g, job) {
+  if (!job) return;
+  g.hist = (g.hist || []).concat(job.tpl).slice(-8);
+  g.sigs = (g.sigs || []).concat(jobSig(job)).slice(-12);
+}
+/* Baut einen Auftrag und würfelt neu, falls genau diese Zahlen kürzlich schon dran waren */
+function freshJob(tpl, g, ...args) {
+  const seen = new Set(g.sigs || []); let job = null;
+  for (let i = 0; i < 8; i++) { job = buildJob(tpl, g, ...args); if (!seen.has(jobSig(job))) break; }
+  return job;
+}
+/* reroll: Schüler hat "Andere Angebote" gedrückt, vermutlich war alles zu schwer */
 function makeOffers(g, reroll = false) {
   const n = g.up.werbung ? 4 : 3, open = openTier(g), top = Math.min(open, 4), special = open >= 5, used = new Set(), offers = [];
   const pool = TPL.filter(t => t.tier <= top);
-  const draw = cond => { const l = pool.filter(t => !used.has(t.id) && cond(t)); if (!l.length) return null; const w = l.flatMap(t => t.tier === top ? [t, t, t] : t.tier === top - 1 ? [t, t] : [t]); const t = R.pick(w); used.add(t.id); return t; };
+  /* Gesperrt sind die zuletzt gespielten Vorlagen und bei "Andere Angebote" auch die gerade gezeigten.
+     Reicht die Auswahl nicht, wird die Sperre schrittweise gelockert (erst die gezeigten, dann die gespielten). */
+  const recent = new Set((g.hist || []).slice(-RECENT_N)), shown = new Set(reroll ? (g.offers || []).map(o => o.tpl) : []);
+  const pickFrom = (list, weight) => {
+    const tiers = [t => !recent.has(t.id) && !shown.has(t.id), t => !recent.has(t.id), () => true];
+    for (const ok of tiers) { const l = list.filter(t => !used.has(t.id) && ok(t)); if (l.length) { const t = R.pick(l.flatMap(weight)); used.add(t.id); return t; } }
+    return null;
+  };
+  const draw = cond => pickFrom(pool.filter(cond), t => t.tier === top ? [t, t, t] : t.tier === top - 1 ? [t, t] : [t]);
   /* Mindestens ein Angebot aus der höchsten Stufe; ab Stufe 5 trägt es immer einen Sonderwunsch */
-  const first = draw(t => t.tier === top); if (first) offers.push(buildJob(first, g, special));
+  const first = draw(t => t.tier === top); if (first) offers.push(freshJob(first, g, special));
   /* Ab Stufe 3: immer auch eine sichere Nummer aus Stufe 1 oder 2, mit einfachen Zahlen und ohne Prozente.
      Nach "Andere Angebote" sogar zwei. So kann jeder zwischen Risiko und Sicherheit wählen. */
   if (open >= 3) {
     const safeN = reroll ? 2 : 1;
     for (let i = 0; i < safeN && offers.length < n; i++) {
-      const l = TPL.filter(t => t.tier <= 2 && !used.has(t.id)); if (!l.length) break;
-      const t = R.pick(l.flatMap(x => x.tier === 2 ? [x, x] : [x])); used.add(t.id);
-      const job = buildJob(t, g, false, false, t.tier); job.safe = true; job.tags.unshift('Sichere Nummer'); offers.push(job);
+      const t = pickFrom(TPL.filter(x => x.tier <= 2), x => x.tier === 2 ? [x, x] : [x]); if (!t) break;
+      const job = freshJob(t, g, false, false, t.tier); job.safe = true; job.tags.unshift('Sichere Nummer'); offers.push(job);
     }
   }
-  while (offers.length < n) { const t = draw(() => true); if (!t) break; offers.push(buildJob(t, g, special && t.tier >= 3 && R.chance(0.5))); }
+  while (offers.length < n) { const t = draw(() => true); if (!t) break; offers.push(freshJob(t, g, special && t.tier >= 3 && R.chance(0.5))); }
   g.offers = offers;
 }
 
@@ -979,7 +1127,12 @@ function confetti() {
     if (++fr < 110) requestAnimationFrame(step); else ctx.clearRect(0, 0, cv.width, cv.height);
   })();
 }
-function pay(cost, el) { const g = G(); g.cash -= cost; if (g.job) g.job.costs += cost; floatAt('−' + cost + ' €', '#ff7b6b', el); S.dirty = true; }
+/* Kosten werden immer angezeigt, abgebucht wird aber nur bis zum Dispo-Limit */
+function pay(cost, el) {
+  const g = G(), real = Math.max(0, Math.min(cost, g.cash - CASH_MIN));
+  g.cash -= real; if (g.job) g.job.costs += real; floatAt('−' + cost + ' €', '#ff7b6b', el); S.dirty = true;
+  if (real < cost) toast(`Dein Konto steht am Dispo-Limit (${eur(CASH_MIN)}). Tiefer geht es nicht. Ein sauberer Auftrag bringt dich wieder nach oben.`, 'bad');
+}
 
 /* ---------- Server ---------- */
 async function rpc(fn, args) {
@@ -1355,17 +1508,23 @@ function submitOrder() {
   const labor = laborOf(job, g), income = labor + job.need * M.price;
   const mat = Math.max(q, target) * M.price, short = q < target, over = q > target;
   const fee = short && !g.up.wagen ? COSTS.refill : 0;
-  const refund = over ? Math.round((q - target) * M.price * (g.up.lager ? 0.8 : 0)) : 0;
+  /* Restposten: ohne Lager verloren, mit Lager 80 % zurück. Der Verlust ist aber gedeckelt,
+     bei krassen Fehlbestellungen nimmt der Händler den Rest gegen eine Gebühr zurück. */
+  const surplus = over ? (q - target) * M.price : 0, lossRaw = Math.round(surplus * (g.up.lager ? 0.2 : 1));
+  const capped = lossRaw > OVER_CAP, refund = over ? surplus - Math.min(lossRaw, OVER_CAP) : 0;
   const clean = job.err === 0 && job.solved === 0;
   const bonus = clean ? Math.round(labor * (g.up.meister ? 0.4 : 0.2)) : 0;
-  const net = income - mat - fee + refund + bonus;
+  let net = income - mat - fee + refund + bonus;
+  /* Dispo-Limit: tiefer als CASH_MIN rutscht das Konto nicht */
+  const floored = g.cash + net < CASH_MIN; if (floored) net = CASH_MIN - g.cash;
   const dr = clean ? 0.5 : (job.err >= 3 || job.solved > 0) ? -0.5 : 0;
   const before = openTier(g);
   g.cash += net; g.ruf = clamp(g.ruf + dr, 0, 5); g.done++; if (clean) g.clean++;
+  remember(g, job);
   const after = openTier(g), unlocked = [2, 3, 4, 5].filter(t => t > before && t <= after);
-  S.settle = { title: job.title, labor, income, need: target, q, unit: M.unit, units: M.units, price: M.price, mat, fee, refund, bonus, costs: job.costs, profit: net - job.costs, net, dr, clean, err: job.err, solved: job.solved, short, over, unlocked, lager: !!g.up.lager, wagen: !!g.up.wagen };
+  S.settle = { title: job.title, labor, income, need: target, q, unit: M.unit, units: M.units, price: M.price, mat, fee, refund, capped, loss: Math.min(lossRaw, OVER_CAP), floored, bonus, costs: job.costs, profit: net - job.costs, net, dr, clean, err: job.err, solved: job.solved, short, over, unlocked, lager: !!g.up.lager, wagen: !!g.up.wagen };
   g.job = null; makeOffers(g); S.overlay = 'settle'; S.dirty = true; save();
-  floatAt('+' + Math.round(net) + ' €', '#34c77b');
+  floatAt(net >= 0 ? '+' + Math.round(net) + ' €' : '−' + Math.abs(Math.round(net)) + ' €', net >= 0 ? '#34c77b' : '#ff7b6b');
   if (clean) { SFX.big(); setTimeout(confetti, 120); } else SFX.coin();
   report(true); render();
 }
@@ -1529,7 +1688,7 @@ function renderJob() {
     const xTxt = x ? `<span>Neu: Rechne ${x} % ${M.extraName} dazu, weil beim Arbeiten etwas danebengeht oder abgeschnitten wird.</span>` : '';
     body = `<p class="intro"><b>Schritt ${step}: Material bestellen.</b> Fläche: <b>${nf2(A)} m²</b></p>
       <div class="matcard"><b>${M.name}</b><span>1 ${M.unit} reicht für ${nf(M.cover)} m² und kostet ${eur(M.price)}. Es gibt nur ganze ${M.units}.</span>${xTxt}${guide}</div>
-      <p class="note">Zu wenig bestellt: Nachlieferung kostet ${g.up.wagen ? '0 € (Lieferwagen)' : COSTS.refill + ' €'}. Zu viel bestellt: ${g.up.lager ? '80 % zurück (Lager)' : 'Restposten bezahlst du selbst'}.</p>
+      <p class="note">Zu wenig bestellt: Nachlieferung kostet ${g.up.wagen ? '0 € (Lieferwagen)' : COSTS.refill + ' €'}. Zu viel bestellt: ${g.up.lager ? '80 % zurück (Lager)' : 'Restposten bezahlst du selbst'}, höchstens ${eur(OVER_CAP)}.</p>
       ${hintBox(hs)}${keypad(M.units, false, 'Bestellen')}
       ${job.ord.hint < 2 ? `<button class="hintbtn" data-act="ohint">${HINT_LBL[job.ord.hint]}</button>` : ''}`;
   }
@@ -1659,7 +1818,8 @@ function overlayHTML() {
     <h3>Geld</h3>
     <ul><li>Der Kunde zahlt Lohn plus Material. Mehr Rechenschritte bringen mehr Lohn.</li>
     <li>Falsches Ergebnis: −10 € Nacharbeit. Falsche Form oder Fehlschnitt: −5 €. Tipps kosten 5, 10 oder 25 €.</li>
-    <li>Zu wenig Material: Nachlieferung 60 €. Zu viel: Restposten.</li>
+    <li>Zu wenig Material: Nachlieferung 60 €. Zu viel: Restposten, aber höchstens ${eur(OVER_CAP)} Verlust. Dein Konto fällt nie unter ${eur(CASH_MIN)}.</li>
+    <li>Aufträge, die du gerade erst gemacht hast, kommen eine Weile nicht wieder. So übst du alle Formen.</li>
     <li>Fehlerfrei: 20 % Bonus und ein halber Stern Ruf. Jeder Stern über 1 bringt 10 % mehr Lohn. Viele Fehler kosten Ruf.</li>
     <li>Neue Stufen: ${tierLine(G())}.${S.mode === 'round' ? ' Wer langsamer ist, bekommt im Lauf der Runde trotzdem schwerere Aufträge.' : ''} Auf Stufe 1 gibt es nur ganze Zahlen, ab Stufe 2 auch halbe Meter, ab Stufe 3 Kommazahlen, später immer öfter. Die werden besser bezahlt.</li>
     <li>Pythagoras-Aufträge bringen einen Zuschlag, weil sie mehr Arbeit machen.</li>
@@ -1670,14 +1830,16 @@ function overlayHTML() {
   if (S.overlay === 'lb') return `<div class="overlay" data-act="close"><div class="sheet" data-stop><h2>Rangliste</h2>${lbRows(S.room ? S.room.players : [], { me: S.round && S.round.id })}<p class="note" style="margin-top:10px">Wird alle paar Sekunden aktualisiert.</p><button class="btn big" data-act="close" style="margin-top:12px">Schließen</button></div></div>`;
   if (S.overlay === 'settle' && S.settle) {
     const z = S.settle;
-    const matTxt = z.short ? `Zu wenig bestellt: ${z.q} statt ${z.need} ${z.units}. ${z.wagen ? 'Mit dem Lieferwagen holst du den Rest selbst.' : 'Die Nachlieferung kostet extra.'}` : z.over ? `Zu viel bestellt: ${z.q} statt ${z.need} ${z.units}. ${z.lager ? 'Der Rest geht ins Lager.' : 'Der Restposten geht auf deine Kosten.'}` : `Genau richtig bestellt: ${z.q} ${z.units}.`;
+    const overTxt = z.capped ? `Das war viel zu viel. Zum Glück nimmt der Händler den Rest zurück, du zahlst nur ${eur(z.loss)} Rücknahmegebühr. Tipp: Fläche durch die Menge pro ${z.unit} teilen.` : z.lager ? 'Der Rest geht ins Lager.' : 'Der Restposten geht auf deine Kosten.';
+    const matTxt = z.short ? `Zu wenig bestellt: ${z.q} statt ${z.need} ${z.units}. ${z.wagen ? 'Mit dem Lieferwagen holst du den Rest selbst.' : 'Die Nachlieferung kostet extra.'}` : z.over ? `Zu viel bestellt: ${z.q} statt ${z.need} ${z.units}. ${overTxt}` : `Genau richtig bestellt: ${z.q} ${z.units}.`;
     const verdict = z.clean ? ['good', 'Fehlerfrei! Bonus kassiert und der Kunde empfiehlt dich weiter: +½ Stern Ruf, also mehr Lohn bei jedem Auftrag.'] : z.dr < 0 ? ['bad', `${z.solved ? 'Du hast dir Lösungen geben lassen' : z.err + ' Fehler'}: Der Kunde ist unzufrieden. −½ Stern Ruf.`] : ['warn', `${z.err} Fehler. Kein Bonus, der Ruf bleibt gleich.`];
     return `<div class="overlay"><div class="sheet"><h2>Abrechnung</h2><p class="muted" style="margin:-6px 0 12px">${esc(z.title)}</p>
       <div class="receipt">
         <div class="plus"><span>Kunde zahlt (Lohn ${eur(z.labor)} + Material)</span><b>+${eur(z.income)}</b></div>
         <div class="minus"><span>Material: ${Math.max(z.q, z.need)} ${z.units} · ${eur(z.price)}</span><b>−${eur(z.mat)}</b></div>
         ${z.fee ? `<div class="minus"><span>Nachlieferung</span><b>−${eur(z.fee)}</b></div>` : ''}
-        ${z.refund ? `<div class="plus"><span>Restposten ins Lager</span><b>+${eur(z.refund)}</b></div>` : ''}
+        ${z.refund ? `<div class="plus"><span>${z.capped ? `Händler nimmt Rest zurück (Gebühr ${eur(z.loss)})` : 'Restposten ins Lager'}</span><b>+${eur(z.refund)}</b></div>` : ''}
+        ${z.floored ? `<div class="info"><span>Dispo-Limit: Die Bank fängt dich bei ${eur(CASH_MIN)} auf</span><b></b></div>` : ''}
         ${z.bonus ? `<div class="plus"><span>Bonus fehlerfreie Arbeit</span><b>+${eur(z.bonus)}</b></div>` : ''}
         <div class="info"><span>Schon abgezogen: Fehler und Tipps</span><b>−${eur(z.costs)}</b></div>
       </div>
@@ -1782,11 +1944,11 @@ async function act(a, el) {
     case 'accept': {
       const j = g.offers.find(o => o.id === el.dataset.id); if (!j) break;
       g.job = j; g.offers = g.offers.filter(o => o !== j); S.screen = 'job'; S.input = ''; S.cutStart = null; SFX.tap();
-      if (j.decomps.every(d => !d.atoms.length) && j.decomps.length === 1) { finishCut(0); toast('Hier musst du nichts zerschneiden. Die Aussparungen ziehst du ab.'); }
+      if (j.decomps.every(d => !d.atoms.length) && j.decomps.length === 1) { finishCut(0); toast(j.holes.length ? 'Hier musst du nichts zerschneiden. Die Aussparungen ziehst du ab.' : 'Hier musst du nichts zerschneiden. Die Form kannst du direkt berechnen.'); }
       break;
     }
     case 'abort': if (!confirm(`Auftrag abbrechen? Das kostet ${COSTS.abort} € Vertragsstrafe und einen halben Stern Ruf.`)) return;
-      pay(COSTS.abort); g.ruf = clamp(g.ruf - 0.5, 0, 5); g.job = null; makeOffers(g); S.screen = 'board'; SFX.bad(); break;
+      pay(COSTS.abort); g.ruf = clamp(g.ruf - 0.5, 0, 5); remember(g, g.job); g.job = null; makeOffers(g); S.screen = 'board'; SFX.bad(); break;
     case 'cut-reset': g.job.cut = []; g.job.cutN = 0; S.cutStart = null; break;
     case 'cut-hint': pay(COSTS.cutHint); g.job.guides = true; break;
     case 'cut-done': { const st = cutState(g.job); if (st.complete.length) finishCut(st.complete[0]); break; }
